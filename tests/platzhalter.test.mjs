@@ -46,3 +46,11 @@ test('zwei Aufrufe bauen dieselbe Zelle', () => {
   const lage = (z) => { z.updateMatrixWorld(true); return z.children.map((c) => new THREE.Box3().setFromObject(c).getCenter(new THREE.Vector3()).toArray()); };
   assert.deepEqual(lage(baueZelle()), lage(baueZelle()));
 });
+
+test('baueSchicht liefert eine einzelne benannte Schicht', async () => {
+  const { baueSchicht } = await import('../src/platzhalter.js');
+  const g = baueSchicht('zytoskelett');
+  assert.equal(g.name, 'zytoskelett');
+  assert.equal(g.userData.schicht, 'zytoskelett');
+  assert.ok(g.children.length > 0);
+});

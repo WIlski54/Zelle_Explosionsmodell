@@ -154,16 +154,21 @@ const BAU = {
   membran_unten: () => [schale(false, stoff(FARBEN.membran_unten, 0.28))],
 };
 
+const SAAT = 20261214;
+
+// Eine Schicht als benannte Gruppe; r: gemeinsamer Zufallsstrom (baueZelle) oder ein neuer.
+export function baueSchicht(id, r = zufall(SAAT)) {
+  const gruppe = new THREE.Group();
+  gruppe.name = id;
+  gruppe.userData.schicht = id;
+  gruppe.add(...BAU[id](r));
+  return gruppe;
+}
+
 export function baueZelle() {
-  const r = zufall(20261214);
+  const r = zufall(SAAT);
   const zelle = new THREE.Group();
   zelle.name = 'zelle';
-  for (const s of SCHICHTEN) {
-    const gruppe = new THREE.Group();
-    gruppe.name = s.id;
-    gruppe.userData.schicht = s.id;
-    gruppe.add(...BAU[s.id](r));
-    zelle.add(gruppe);
-  }
+  for (const s of SCHICHTEN) zelle.add(baueSchicht(s.id, r));
   return zelle;
 }
