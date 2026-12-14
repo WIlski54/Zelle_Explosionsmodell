@@ -39,7 +39,7 @@ Mikrotubuli strahlen vom Zentrosom zur Peripherie; Aktinkortex unter der Plasmam
 
 **Erklärtexte** auf Oberstufenniveau: Bau, Funktion, Fachbegriffe, Lehrplanbezug
 (z. B. Mitochondrium → Endosymbiontentheorie: Doppelmembran, ringförmige DNA,
-bakterienähnliche Ribosomen – bei Säugern 55S, nicht 70S). Maßstabsbalken; Hinweis „Farben sind künstlich“.
+bakterienähnliche Ribosomen). Maßstabsbalken; Hinweis „Farben sind künstlich“.
 
 **Fachgrundlage:** Alle Zahlen, Größen und Texte stehen im Steckbrief
 `docs/steckbrief-tierzelle.md` (aus der Recherche `docs/recherche-tierzelle.md`)
@@ -75,7 +75,7 @@ Später möglich: Kernpore, Golgi im Detail, weitere.
 **Detailansichten**
 - Biomembran: Lipiddoppelschicht, Cholesterin, integrale/periphere Proteine, Glykokalyx;
   Lipide bewegen sich seitlich („fluid“)
-- Mitochondrium: äußere/innere Membran, Cristae, Matrix, ringförmige DNA, bakterienähnliche Ribosomen (55S), ATP-Synthase
+- Mitochondrium: äußere/innere Membran, Cristae, Matrix, ringförmige DNA, bakterienähnliche Ribosomen, ATP-Synthase
 - „Zurück zur Zelle“ stellt Öffnung, Drehung und Zoom unverändert wieder her
 
 ## 3. Technik und Projektaufbau

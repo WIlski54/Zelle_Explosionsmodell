@@ -1,6 +1,6 @@
 # Steckbrief: Tierische Zelle (Explosionsmodell, Biologie EF/Q1)
 
-Stand: 14.12.2026 · **zur Freigabe durch Stephan** · Grundlage: `docs/recherche-tierzelle.md`
+Stand: 14.12.2026 · **freigegeben durch Stephan am 14.12.2026** · Grundlage: `docs/recherche-tierzelle.md`
 (dort stehen alle Zahlen mit Einzelbelegen). Quellenkürzel: **OS** = OpenStax Biology 2e,
 **Alberts** = Molecular Biology of the Cell, **Cooper** = The Cell, **BN** = BioNumbers.
 
@@ -13,11 +13,11 @@ Was hier nicht steht, kommt nicht ins Modell.
 
 | Frage | Festlegung |
 |---|---|
-| Welche Zelle? | Eine **typische menschliche Körperzelle** (Zahlen orientiert an Leberzelle und HeLa-Zelle), keine Spezialzelle |
+| Welche Zelle? | Eine **typische menschliche Körperzelle** (Zahlen orientiert an Leberzelle und HeLa-Zelle), keine Spezialzelle – von Stephan bestätigt |
 | Größe | **20 µm** Durchmesser, abgeflacht (8 µm hoch); 1 Modelleinheit = 1 µm |
 | Feste Verhältnisse | Zelle : Kern : Mitochondrium (Breite) : Lysosom ≈ **20 : 7,5 : 0,7 : 0,4** |
 | Farben | künstlich, wie in der Stilvorlage; Hinweis immer sichtbar |
-| Mitochondriale Ribosomen | „**bakterienähnliche Ribosomen** (bei Säugern 55S)“. Viele Schulbücher schreiben „70S“, das stimmt für Bakterien und Chloroplasten, nicht für Säuger-Mitochondrien. |
+| Mitochondriale Ribosomen | Im Modell nur „**bakterienähnliche Ribosomen**“, ohne S-Wert (Entscheidung Stephan). Hintergrund: Bei Säugern sind es 55S; „70S“ stimmt für Bakterien und Chloroplasten. |
 | Zytoplasmaströmung | **wird nicht animiert**: In typischen Tierzellen gibt es keine gerichtete Kreisströmung (anders als in Pflanzenzellen). Stattdessen leichtes Zittern kleiner Teilchen. |
 | Peroxisomen | **ohne Kristallkern** (menschlichen Zellen fehlt die Urat-Oxidase); unterscheidbar von Lysosomen durch Farbe, feinkörnige Füllung und Schild |
 
@@ -178,7 +178,7 @@ Längsschnitt: äußere Membran mit Porinen, Intermembranraum, innere Membran mi
 
 ---
 
-## 6. Offene Fragen an Stephan
+## 6. Entscheidungen bei der Freigabe
 
-1. Passt die **typische menschliche Körperzelle** als Bezug, oder soll es ausdrücklich eine bestimmte Zelle sein (z. B. Leberzelle mit viel glattem ER und Peroxisomen)?
-2. Sollen die Erklärtafeln den Begriff **„55S“** nennen oder nur „bakterienähnliche Ribosomen“ (mit Hinweis für die Lehrkraft, dass Schulbücher oft „70S“ schreiben)?
+1. Bezug ist eine **typische menschliche Körperzelle**.
+2. Mitochondriale Ribosomen heißen in Schildern und Tafeln **„bakterienähnliche Ribosomen“**, ohne S-Wert.
