@@ -102,7 +102,43 @@ export const TEILE = Object.freeze(Object.fromEntries(Object.entries({
     text: '**Zytosol** ist die wässrige, dicht mit Proteinen gefüllte Grundsubstanz (ca. 54 % des Zellvolumens); hier laufen Glykolyse und die Proteinsynthese an freien Ribosomen ab. **Zytoplasma** ist mehr: Zytosol + Organellen + Zytoskelett, also alles innerhalb der Plasmamembran außer dem Kern.',
     lehrplan: 'Kompartimentierung',
     quelle: 'OS 4.3; BN 110373',
+  },  // Bewegungsabläufe (Steckbrief Abschnitt 3; Tempi und Quellen: Recherche Abschnitt C und 10–12).
+  ablauf_sekretion: {
+    name: 'Sekretion',
+    ablauf: true,
+    text: 'Ein Vesikel schnürt sich vom rauen ER ab (Hülle **COPII**) und bringt Proteine zur **cis-Seite** des Golgi-Apparats. Von der **trans-Seite** fährt ein Vesikel an einem **Mikrotubulus** nach außen (Motorprotein **Kinesin**), durchquert den Aktinkortex, dockt an und **verschmilzt mit der Plasmamembran**: Der Inhalt tritt aus, die Vesikelmembran wird Teil der Plasmamembran.\n\n**Echtes Tempo:** Vesikel ca. 1 µm/s; der ganze Weg dauert 30–60 min. **Im Modell:** Die Fahrt am Mikrotubulus läuft in Echtzeit, ruckartig mit Pausen; der Gesamtweg ist ein Zeitraffer.',
+    lehrplan: 'Endomembransystem, Exozytose',
+    quelle: 'OS 4.4, 5.4; Alberts Kap. 13; BN 104711',
   },
+  ablauf_endozytose: {
+    name: 'Endozytose',
+    ablauf: true,
+    text: 'Eine **Clathrin**-Grube bildet sich an der Plasmamembran und schnürt sich als Vesikel ab (**Dynamin**). Das Vesikel wirft seine Hülle ab und verschmilzt mit einem **frühen Endosom**. Von dort kehren die Rezeptoren zur Membran zurück; die Fracht gelangt über **späte Endosomen** zu den **Lysosomen** und wird dort abgebaut.\n\n**Echtes Tempo:** Die Grube bildet sich in ca. 30–90 s. **Im Modell:** Zeitraffer in vier Schritten.',
+    lehrplan: 'Endozytose, Kompartimentierung',
+    quelle: 'OS 5.4; Alberts Kap. 13',
+  },
+  ablauf_kernporen: {
+    name: 'Transport durch die Kernporen',
+    ablauf: true,
+    text: 'Durch die **Kernporenkomplexe** verlassen **mRNA** und **Untereinheiten der Ribosomen** den Kern; **Proteine** wie Histone gelangen hinein. Große Moleküle passieren nur mit Transportproteinen.\n\n**Echtes Tempo:** ca. 1000 Durchtritte pro Pore und Sekunde, ein einzelner Durchtritt dauert ca. 5–10 ms. **Im Modell:** stark verlangsamte Zeitlupe; nur wenige Poren sind aktiv.',
+    lehrplan: 'Kompartimentierung, Proteinbiosynthese',
+    quelle: 'Ribbeck & Görlich 2001 (EMBO J 20:1320); Cooper NBK9927',
+  },
+  ablauf_mitochondrien: {
+    name: 'Bewegung der Mitochondrien',
+    ablauf: true,
+    text: 'Mitochondrien gleiten langsam entlang der Mikrotubuli, in beide Richtungen; viele stehen zeitweise still. Außerdem teilen sie sich und verschmelzen miteinander (im Modell noch nicht gezeigt).\n\n**Echtes Tempo:** ca. 0,1–1 µm/s; Teilung und Verschmelzung im Minutenbereich. **Im Modell:** Gleiten in Echtzeit, vereinfacht entlang der eigenen Längsachse.',
+    lehrplan: null,
+    quelle: 'OS 4.3; Alberts Kap. 14',
+  },
+  ablauf_zytosol: {
+    name: 'Zittern im Zytosol',
+    ablauf: true,
+    text: 'Kleine Teilchen und freie Ribosomen zittern ständig ungerichtet hin und her (**Brown\'sche Bewegung**): Sie werden von den Molekülen ihrer Umgebung angestoßen. Eine gerichtete Kreisströmung wie in Pflanzenzellen gibt es in typischen Tierzellen nicht.\n\n**Im Modell:** dauerhaft und dezent; die Größe des Ausschlags ist schematisch.',
+    lehrplan: 'Kompartimentierung',
+    quelle: 'OS 4.3; Alberts',
+  },
+
 }).map(([k, v]) => [k, Object.freeze(v)])));
 
 // Quellenkürzel des Steckbriefs ausgeschrieben, für die Zeile „Quelle“ der Erklärtafel.
