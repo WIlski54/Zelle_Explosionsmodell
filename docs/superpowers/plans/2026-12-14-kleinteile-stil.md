@@ -906,3 +906,14 @@ und nach `<div id="laden" …>…</div>`:
 - [ ] **Step 4:** Nah heranzoomen (Kernhülle, raues ER): Ribosomen sitzen auf, nicht schwebend; Maßstab wechselt auf kleinere Längen.
 - [ ] **Step 5:** iPad-Format (Tablet 768 × 1024): Maßstab über der Bedienleiste, Schilder überdecken ihn nicht; danach `preset: "desktop"`.
 - [ ] **Step 6:** Abweichungen unten notieren; Commit und Push – „Plan 3 im Browser geprüft“
+
+---
+
+## Abweichungen bei der Umsetzung
+
+- **Leuchten neu aufgebaut:** Mit EffectComposer + OutputPass wirkte die ganze Zelle milchig und rosa, auch bei ausgeschaltetem Bloom. Ursache: Im Composer werden die durchscheinenden Teile (Membran α 0,22, Aktinkortex, Glykokalyx) im linearen Farbraum gemischt und erst danach tonegemappt; direkt gezeichnet geschieht das im Anzeigefarbraum. Jetzt wird das Bild wie ohne Leuchten direkt gezeichnet. Der Composer (RenderPass + UnrealBloomPass, ohne OutputPass, `renderToScreen = false`, halbe Auflösung, ohne MSAA) liefert nur den Schein aus `bloom.renderTargetsHorizontal[0]`. Ein FullScreenQuad legt ihn additiv darüber (mit Tonemapping und sRGB im Shader). Bei Leuchten wird die Szene also zweimal gezeichnet; auf schwachen Geräten schaltet der Bildzeitmesser ab.
+- **Leuchtwerte:** Stärke 0,75, Radius 0,45, Schwelle 0,5 (`LEUCHT` in `main.js`). Beim Heranzoomen füllten die hellen Mikrotubuli das Bild und überstrahlten; die Stärke sinkt deshalb mit der Nähe (Faktor Kameraabstand / Rahmenabstand, begrenzt auf 0,25–1).
+- **Prüfung Kortex/Glykokalyx:** Strahlen aus der Zellmitte streifen am Schnittrand der Halbschalen die Kante und treffen nichts; Punkte mit |y| < 0,3 werden dort nicht geprüft.
+- **Prüfung Ribosomen am rauen ER:** Abstand zum nächsten ER-Eckpunkt < 0,35 statt < 0,3 (die Verbindungsplatten zur Kernhülle haben ein gröberes Gitter); schon vor der Umsetzung geändert.
+- **Ergebnis im Browser:** Keine Fehler, kein Platzhalter-Hinweis. Geschlossen: klares Bild mit dezentem Schein. Nah: Ribosomen sitzen sichtbar auf Kernhülle und rauem ER, Mikrotubuli strahlen vom Zentrosom aus. Stapel: Zytoskelett-Schicht mit Mikrotubuli (gold), Intermediärfilamenten (mint) und freien Ribosomen; Membranschichten mit Kortex und Glykokalyx; keine Überlappung. Maßstab wechselt 5 → 20 µm (Stapel) → 1 µm (nah). Tablet 768 × 1024: Maßstab über der Bedienleiste, Schilder darüber.
+- **Nicht geprüft:** Bildrate und automatische Abschaltung auf einem echten iPad.

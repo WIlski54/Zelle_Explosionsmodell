@@ -12,7 +12,7 @@ import { bindeEingabe } from './eingabe.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { ergaenzeKleinteile } from './kleinteile.js';
 import { massstab, bildpunkteProMikrometer } from './massstab.js';
 import { Bildzeitmesser } from './leistung.js';
@@ -37,11 +37,39 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 viewport.append(renderer.domElement);
 
 // Leuchteffekt (Bloom) wie in der Stilvorlage; schwache Geräte schalten ihn nach dem Start selbst ab.
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+// Das Bild selbst wird wie ohne Leuchten direkt gezeichnet: Ein Composer mischt durchscheinende Teile
+// (Membran, Kortex, Glykokalyx) im linearen Farbraum, das ließ die Zelle milchig und rosa wirken.
+// Der Composer liefert deshalb nur den Schein (bei halber Auflösung), der additiv darübergelegt wird.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+composer.renderToScreen = false;
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.4, 0.8);
+// Stärke, Radius, Schwelle. Beim Heranzoomen füllen helle Filamente das Bild, deshalb wird der
+// Schein mit der Nähe schwächer (zeichneSchein).
+const LEUCHT = Object.freeze({ staerke: 0.75, radius: 0.45, schwelle: 0.5 });
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), LEUCHT.staerke, LEUCHT.radius, LEUCHT.schwelle);
 composer.addPass(bloom);
-composer.addPass(new OutputPass());
+const schein = new FullScreenQuad(new THREE.ShaderMaterial({
+  uniforms: { tSchein: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tSchein; varying vec2 vUv;
+    void main() {
+      gl_FragColor = vec4(texture2D(tSchein, vUv).rgb, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true,
+}));
+function zeichneSchein() {
+  const naehe = camera.position.distanceTo(controls.target) / letzterRahmen.entfernung;
+  bloom.strength = LEUCHT.staerke * THREE.MathUtils.clamp(naehe, 0.25, 1);
+  composer.render();
+  // UnrealBloomPass legt den fertigen Schein (ohne Szene) in renderTargetsHorizontal[0] ab (three 0.180).
+  schein.material.uniforms.tSchein.value = bloom.renderTargetsHorizontal[0].texture;
+  renderer.setRenderTarget(null);
+  renderer.autoClear = false;
+  schein.render(renderer);
+  renderer.autoClear = true;
+}
 let leuchten = true;
 const messer = new Bildzeitmesser();
 
@@ -238,7 +266,7 @@ function groesse() {
   const w = viewport.clientWidth;
   const h = viewport.clientHeight;
   renderer.setSize(w, h, false);
-  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setPixelRatio(renderer.getPixelRatio() / 2);
   composer.setSize(w, h);
   camera.aspect = w / h;
   // Bildmitte in die Mitte des freien Bereichs zwischen Kopf und Bedienleiste schieben.
@@ -270,8 +298,8 @@ function bild(zeit) {
   wendeAn(p);
   folgeRahmen(p);
   controls.update();
-  if (leuchten) composer.render();
-  else renderer.render(scene, camera);
+  renderer.render(scene, camera);
+  if (leuchten) zeichneSchein();
   if (leuchten && messer.melde(dt * 1000) === 'schwach') setzeLeuchten(false, 'Zur Schonung des Geräts ausgeschaltet');
   zeigeMassstab();
   zeichneSchilder(p);
