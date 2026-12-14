@@ -302,6 +302,171 @@ def zellkern(eltern):
     neues_objekt('nukleolus', bm, stoff('Nukleolus', 0x5b2d8f, leuchten=0.25, rauheit=0.8), eltern)
 
 
+# ---------------------------------------------------------------- Endoplasmatisches Retikulum
+@schicht('rer')
+def raues_er(eltern):
+    """Flache Zisternen um den Kern, mit Lücke zum Golgi; Verbindungsplatten zur äußeren Kernmembran."""
+    bm = bmesh.new()
+    von, bis = GOLGI_WINKEL + 0.75, GOLGI_WINKEL + 2 * PI - 0.75
+    for k, s in enumerate((1.1, 1.2, 1.3, 1.4)):
+        lat_max = math.asin(min(1.0, 1.15 / (KERN_R.z * s)))
+        versatz = Vector((7.3 * k, 1.1 * k, 0.5))
+
+        def p(u, v, s=s, lat_max=lat_max, versatz=versatz):
+            q = ellipsoid(KERN, KERN_R, von + (bis - von) * u, -lat_max + 2 * lat_max * v, s)
+            return q + (q - KERN).normalized() * 0.06 * noise.noise(q * 1.3 + versatz)
+        # Fensterungen: einzelne Felder fehlen.
+        flaeche(bm, p, 120, 10, behalte=lambda u, v, versatz=versatz: noise.noise(Vector((u * 9, v * 3, 0)) + versatz) < 0.45)
+    for k in range(7):
+        lon = von + (bis - von) * (k + 0.5) / 7
+        lat_max = 0.6 * math.asin(min(1.0, 1.15 / (KERN_R.z * 1.4)))
+        flaeche(bm, lambda u, v, lon=lon, lat_max=lat_max: ellipsoid(KERN, KERN_R, lon, -lat_max + 2 * lat_max * v, 1.0 + 0.4 * u), 8, 3)
+    verdicken(bm, 0.1)
+    neues_objekt('raues_er', bm, stoff('Raues ER', 0x3f7fe0, leuchten=0.3), eltern)
+
+
+@schicht('ser')
+def glattes_er(eltern):
+    """Verzweigtes Röhrennetz ohne Ribosomen hinter dem Kern, mit Übergängen zum rauen ER."""
+    mitte = GOLGI_WINKEL + PI
+    knoten = []
+    while len(knoten) < 28:
+        lon = mitte + random.uniform(-1.25, 1.25)
+        r = random.uniform(5.7, 6.7)
+        p = Vector((KERN.x + r * math.cos(lon), KERN.y + r * math.sin(lon), random.uniform(-0.7, 0.7)))
+        if innerhalb_zelle(p, 0.6) and all((p - q).length > 0.9 for q in knoten):
+            knoten.append(p)
+    linien, paare = [], set()
+    for i, p in enumerate(knoten):
+        for j in sorted(range(len(knoten)), key=lambda j: (knoten[j] - p).length)[1:3]:
+            if (min(i, j), max(i, j)) in paare:
+                continue
+            paare.add((min(i, j), max(i, j)))
+            m = (p + knoten[j]) / 2 + Vector((random.uniform(-0.2, 0.2), random.uniform(-0.2, 0.2), random.uniform(-0.15, 0.15)))
+            linien.append([p, m, knoten[j]])
+    for p in sorted(knoten, key=lambda k: (k - KERN).xy.length)[:4]:
+        ziel = ellipsoid(KERN, KERN_R, math.atan2(p.y - KERN.y, p.x - KERN.x), 0.0, 1.4)
+        linien.append([p, (p + ziel) / 2, ziel])
+    rohre('glattes_er', linien, 0.085, stoff('Glattes ER', 0x4fb3e8, leuchten=0.3), eltern)
+    BELEGT.extend((p, 0.45) for p in knoten)
+
+
+# ---------------------------------------------------------------- Golgi-Apparat
+@schicht('golgi')
+def golgi(eltern):
+    """Fünf gewölbte Zisternen um das Zentrosom, cis-Seite innen (zum Kern), Vesikel an der trans-Seite."""
+    bm = bmesh.new()
+    for i in range(5):
+        rho = 1.05 + 0.24 * i
+
+        def p(u, v, rho=rho):
+            a = GOLGI_WINKEL - 1.0 + 2.0 * u
+            hoehe = 0.62 * math.sqrt(max(0.0, 1 - (2 * u - 1) ** 2)) + 0.12
+            return Vector((ZENTROSOM.x + rho * math.cos(a), ZENTROSOM.y + rho * math.sin(a),
+                           ZENTROSOM.z - 0.15 + hoehe * (2 * v - 1)))
+        flaeche(bm, p, 28, 8)
+    verdicken(bm, 0.09)
+    material = stoff('Golgi-Apparat', 0xe0457b, leuchten=0.3)
+    neues_objekt('golgi_zisternen', bm, material, eltern)
+
+    bm = bmesh.new()
+    for _ in range(16):
+        a = GOLGI_WINKEL + random.uniform(-1.15, 1.15)
+        rho = random.uniform(2.25, 2.8)
+        mitte = Vector((ZENTROSOM.x + rho * math.cos(a), ZENTROSOM.y + rho * math.sin(a),
+                        ZENTROSOM.z - 0.15 + random.uniform(-0.6, 0.6)))
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=random.uniform(0.08, 0.12), matrix=Matrix.Translation(mitte))
+    neues_objekt('golgi_vesikel', bm, material, eltern)
+    BELEGT.append((ZENTROSOM.copy(), 3.0))
+
+
+# ---------------------------------------------------------------- Zentrosom
+@schicht('zentrosom')
+def zentrosom(eltern):
+    """Zwei rechtwinklige Zentriolen (je 9 x 3 Mikrotubuli, 2x vergrößert) im perizentriolären Material."""
+    bm = bmesh.new()
+
+    def zentriol(mitte, drehung):
+        for k in range(9):
+            w = k * 2 * PI / 9
+            radial = Vector((math.cos(w), math.sin(w), 0))
+            tangente = Vector((-math.sin(w), math.cos(w), 0))
+            linie = (radial * 0.5 + tangente * 0.87).normalized()   # Tripletts schräg wie Windradflügel
+            for t in range(3):
+                M = Matrix.Translation(mitte) @ drehung @ Matrix.Translation(radial * 0.19 + linie * 0.052 * t)
+                bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=8,
+                                      radius1=0.026, radius2=0.026, depth=1.0, matrix=M)
+    zentriol(ZENTROSOM, Matrix.Identity(4))
+    zentriol(ZENTROSOM + Vector((0.42, 0.0, -0.32)), Matrix.Rotation(PI / 2, 4, 'Y'))
+    neues_objekt('zentriolen', bm, stoff('Zentriolen', 0xf5c542, leuchten=0.45), eltern)
+
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=0.8, matrix=Matrix.Translation(ZENTROSOM + Vector((0.2, 0, -0.15))))
+    neues_objekt('pcm', bm, stoff('Perizentrioläres Material', 0xf5c542, leuchten=0.3, alpha=0.18), eltern)
+
+
+# ---------------------------------------------------------------- Mitochondrien
+@schicht('mitochondrien')
+def mitochondrien(eltern):
+    """Etwa 32 Stäbchen, 0,7 breit und 2 bis 3,6 lang, flach in der Zelle verteilt (Cristae: Detailansicht)."""
+    bm = bmesh.new()
+    anzahl = versuche = 0
+    while anzahl < 32 and versuche < 30000:
+        versuche += 1
+        laenge = random.uniform(2.0, 3.6)
+        lon, rho = random.uniform(-PI, PI), random.uniform(3.5, 9.0)
+        p = Vector((rho * math.cos(lon), rho * math.sin(lon), random.uniform(-0.7, 0.7)))
+        abstand = laenge / 2 * 0.75
+        if not innerhalb_zelle(p, laenge / 2 + 0.5) or not frei(p, abstand):
+            continue
+        M = (Matrix.Translation(p) @ Matrix.Rotation(random.uniform(0, 2 * PI), 4, 'Z')
+             @ Matrix.Rotation(random.uniform(-0.25, 0.25), 4, 'Y'))
+        kapsel(bm, M, laenge, 0.35, biegung=random.uniform(-0.3, 0.3))
+        BELEGT.append((p, abstand))
+        anzahl += 1
+    assert anzahl >= 25, f'nur {anzahl} Mitochondrien untergebracht'
+    print('MITOCHONDRIEN', anzahl)
+    neues_objekt('mitochondrien_aussen', bm, stoff('Mitochondrien', 0xff6a2b, leuchten=0.3), eltern)
+
+
+# ---------------------------------------------------------------- Lysosomen, Peroxisomen, Endosomen
+@schicht('blaeschen')
+def blaeschen(eltern):
+    # (Objektname, Material, Farbe, Anzahl, Radiusbereich, Lage); Lage: Kernabstand in Kernradien oder 'rand'
+    arten = [
+        ('lysosomen', 'Lysosomen', 0xb04fe0, 16, (0.22, 0.3), (1.55, 2.0)),
+        ('peroxisomen', 'Peroxisomen', 0x7cc242, 14, (0.2, 0.25), (1.55, 2.5)),
+        ('endosomen', 'Endosomen', 0x3fb6a8, 6, (0.17, 0.22), 'rand'),
+        ('endosomen', 'Endosomen', 0x3fb6a8, 5, (0.22, 0.26), (1.55, 1.9)),
+    ]
+    netze = {}
+    for name, material, farbe, anzahl, (rmin, rmax), lage in arten:
+        bm = netze.setdefault(name, (bmesh.new(), stoff(material, farbe, leuchten=0.35)))[0]
+        gesetzt = versuche = 0
+        while gesetzt < anzahl and versuche < 20000:
+            versuche += 1
+            r = random.uniform(rmin, rmax)
+            lon = random.uniform(-PI, PI)
+            if lage == 'rand':
+                rho = random.uniform(8.0, 8.8)
+                p = Vector((rho * math.cos(lon), rho * math.sin(lon), random.uniform(-0.5, 0.5)))
+            else:
+                p = ellipsoid(KERN, KERN_R, lon, 0.0, random.uniform(*lage))
+                p.z = random.uniform(-0.8, 0.8)
+            if not innerhalb_zelle(p, 0.5) or not frei(p, r + 0.25):
+                continue
+            ret = bmesh.ops.create_icosphere(bm, subdivisions=2 if name == 'peroxisomen' else 3, radius=r,
+                                             matrix=Matrix.Translation(p))
+            if name == 'peroxisomen':   # feinkörnige Oberfläche, kein Kristallkern (menschliche Zelle)
+                for v in ret['verts']:
+                    v.co = p + (v.co - p) * (1 + 0.08 * noise.noise((v.co - p) * 9))
+            BELEGT.append((p, r))
+            gesetzt += 1
+        print(name.upper(), gesetzt)
+    for name, (bm, material) in netze.items():
+        neues_objekt(name, bm, material, eltern)
+
+
 # ==== HAUPTTEIL ====
 wurzel = bpy.data.objects.new('zelle', None)
 bpy.context.scene.collection.objects.link(wurzel)
