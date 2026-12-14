@@ -19,6 +19,8 @@ import { Bildzeitmesser } from './leistung.js';
 import { waehleTreffer, waehlbareTeile, hervorhebbareTeile } from './antippen.js';
 import { Hervorhebung } from './hervorheben.js';
 import { Tafel } from './tafel.js';
+import { ABLAEUFE, Bewegung } from './bewegung.js';
+import { teileMitochondrienAuf } from './ablaeufe/mitochondrien.js';
 
 const $ = (s) => document.querySelector(s);
 const viewport = $('#viewport');
@@ -242,7 +244,7 @@ let waehlbar = [];
 const tafel = new Tafel($('#tafel'), { schliessen: () => waehleAb() });
 
 function waehle(teil) {
-  hervor?.setze(teil);
+  hervor?.setze(TEILE[teil]?.ablauf ? null : teil);
   tafel.zeige(teil);
   groesse();
 }
@@ -295,6 +297,79 @@ $('#leiste-klappen').addEventListener('click', (e) => {
   groesse();
 });
 
+// ---------------------------------------------------------------- Bewegungsabläufe
+let bewegung = null;
+let bewegungAn = !ruhig.matches; // bei „Bewegung reduzieren“ zunächst aus
+const bewegungKnopf = $('#bewegung');
+const menueKnopf = $('#bewegung-menue');
+const liste = $('#bewegung-liste');
+const anzeigeEl = $('#ablaeufe');
+let letzteAnzeige = '';
+
+function setzeBewegung(an) {
+  bewegungAn = an;
+  bewegungKnopf.setAttribute('aria-pressed', String(an));
+  bewegung?.setzeAn(an);
+}
+bewegungKnopf.setAttribute('aria-pressed', String(bewegungAn));
+bewegungKnopf.addEventListener('click', () => setzeBewegung(!bewegungAn));
+
+for (const a of ABLAEUFE) {
+  const label = document.createElement('label');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = true;
+  box.dataset.ablauf = a.id;
+  const name = document.createElement('span');
+  name.textContent = a.name;
+  const tempo = document.createElement('span');
+  tempo.className = `tempo tempo-${a.tempo}`;
+  tempo.textContent = a.tempo;
+  label.append(box, name, tempo);
+  liste.append(label);
+  box.addEventListener('change', () => {
+    bewegung?.setzeGewaehlt(a.id, box.checked);
+    if (box.checked && !bewegungAn) setzeBewegung(true);
+  });
+}
+function zeigeMenue(offen) {
+  liste.hidden = !offen;
+  menueKnopf.setAttribute('aria-expanded', String(offen));
+  if (offen) liste.style.top = `${menueKnopf.getBoundingClientRect().bottom + 6}px`;
+}
+menueKnopf.addEventListener('click', () => zeigeMenue(liste.hidden));
+document.addEventListener('pointerdown', (e) => {
+  if (!liste.hidden && !liste.contains(e.target) && e.target !== menueKnopf) zeigeMenue(false);
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') zeigeMenue(false); });
+
+// Anzeige der laufenden Abläufe; nur neu aufbauen, wenn sich etwas geändert hat.
+function zeigeAblaeufe() {
+  const daten = bewegung ? bewegung.anzeige() : [];
+  const schluessel = JSON.stringify(daten);
+  if (schluessel === letzteAnzeige) return;
+  letzteAnzeige = schluessel;
+  anzeigeEl.replaceChildren(...daten.map((a) => {
+    const li = document.createElement('li');
+    const knopf = document.createElement('button');
+    knopf.title = 'Erklärung zum Ablauf';
+    const name = document.createElement('strong');
+    name.textContent = a.name;
+    const tempo = document.createElement('span');
+    tempo.className = `tempo tempo-${a.tempo}`;
+    tempo.textContent = a.tempo;
+    knopf.append(name, tempo);
+    if (a.schritt) {
+      const schritt = document.createElement('small');
+      schritt.textContent = a.schritt;
+      knopf.append(schritt);
+    }
+    knopf.addEventListener('click', () => waehle(a.tafel));
+    li.append(knopf);
+    return li;
+  }));
+}
+
 const massstabEl = $('#massstab');
 let letzterMassstab = '';
 function zeigeMassstab() {
@@ -327,7 +402,8 @@ function zeichneSchilder(p) {
   }
   for (const e of extraSchilder) setze(e.id, e.mitte.clone().applyMatrix4(e.objekt.matrixWorld), e.ordnung);
   const oben = $('.kopf').getBoundingClientRect().bottom;
-  const unten = h - $('.leiste').getBoundingClientRect().top + massstabUnten;
+  const anzeigeOben = anzeigeEl.childElementCount ? anzeigeEl.getBoundingClientRect().top : Infinity;
+  const unten = h - Math.min($('.leiste').getBoundingClientRect().top - massstabUnten, anzeigeOben - 8);
   schilder.zeichne(anker, deckkraft, w, h, { oben, unten });
 }
 
@@ -352,6 +428,8 @@ function groesse() {
   const eng = w < 1000;
   massstabEl.style.bottom = eng ? `${unten + 8}px` : '';
   massstabUnten = eng ? massstabEl.offsetHeight + 8 : 0;
+  const vp = viewport.getBoundingClientRect();
+  anzeigeEl.style.bottom = `${vp.bottom - massstabEl.getBoundingClientRect().top + 8}px`;
   // Hinweis rechts unten; reicht die Bedienleiste bis darunter, rückt er über sie.
   const hinweis = $('#hinweis');
   const leisteRechts = $('.leiste').getBoundingClientRect().right - viewport.getBoundingClientRect().left;
@@ -390,6 +468,7 @@ function bild(zeit) {
   }
   verarbeiteTouch();
   hervor?.aktualisiere(dt, ruhig.matches);
+  bewegung?.aktualisiere(dt);
   const p = feder.step(ruhig.matches ? dt * 2 : dt);
   wendeAn(p);
   folgeRahmen(p);
@@ -404,6 +483,7 @@ function bild(zeit) {
   zeigeMassstab();
   zeichneSchilder(p);
   zeigeStand(p);
+  zeigeAblaeufe();
 }
 
 // Modell laden; schlägt das fehl, zeigt der Viewer die Platzhalter-Zelle.
@@ -420,9 +500,12 @@ ladeZelle(`${import.meta.env.BASE_URL}models/zelle.glb`)
   })
   .then((neu) => {
     ergaenzeKleinteile(neu);
+    teileMitochondrienAuf(neu); // vor Hervorhebung und Antippen: jedes Mitochondrium ein eigenes Mesh
     setzeZelle(neu);
     hervor = new Hervorhebung(hervorhebbareTeile(neu));
     waehlbar = waehlbareTeile(neu);
+    bewegung = new Bewegung(neu);
+    bewegung.setzeAn(bewegungAn);
     const nukleolus = neu.getObjectByName('nukleolus');
     if (nukleolus) {
       nukleolus.geometry.computeBoundingBox();
@@ -436,4 +519,4 @@ ladeZelle(`${import.meta.env.BASE_URL}models/zelle.glb`)
   });
 
 // Für Browsertests: Öffnung setzen und lesen.
-window.__zelle = { setzeOeffnung, get oeffnung() { return feder.value; }, waehle, waehleAb, get auswahl() { return tafel.teil; } };
+window.__zelle = { setzeOeffnung, get oeffnung() { return feder.value; }, waehle, waehleAb, get auswahl() { return tafel.teil; }, get bewegung() { return bewegung; } };

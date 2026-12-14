@@ -26,6 +26,10 @@
         </div>
         <nav aria-label="Ansicht">
           <button id="namen" class="knopf" aria-pressed="false">Namen</button>
+          <span class="knopfpaar">
+            <button id="bewegung" class="knopf" aria-pressed="false">Bewegung</button>
+            <button id="bewegung-menue" class="knopf schmal" aria-expanded="false" aria-controls="bewegung-liste" aria-label="Abläufe auswählen">▾</button>
+          </span>
           <button id="leuchten" class="knopf" aria-pressed="true">Leuchten</button>
           <button id="zuruecksetzen" class="knopf">Ansicht zurücksetzen</button>
         </nav>
@@ -59,6 +63,8 @@
         <p>Die Farben sind künstlich. Echte Zellen sind fast farblos und durchsichtig. Die Farben helfen nur, die Bestandteile zu unterscheiden.</p>
         <p id="hinweis-explosion" class="hinweis-explosion">In der lebenden Zelle liegen die Organellen dicht gepackt: Fast die Hälfte des Volumens sind Organellen.</p>
       </div>
+      <div id="bewegung-liste" class="bewegung-liste" hidden role="group" aria-label="Abläufe"></div>
+      <ul id="ablaeufe" class="ablaeufe" aria-label="Laufende Bewegungen"></ul>
       <aside id="tafel" class="tafel" hidden aria-live="polite" aria-labelledby="tafel-titel">
         <button class="tafel-zu" aria-label="Erklärung schließen">×</button>
         <h2 id="tafel-titel" class="tafel-titel"></h2>

@@ -101,3 +101,32 @@ button { font: inherit; color: inherit; }
   position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: none; border-radius: 10px;
   background: transparent; cursor: pointer; font-size: 26px; line-height: 1;
 }
+
+.knopfpaar { display: inline-flex; }
+.knopfpaar .knopf:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.knopfpaar .knopf.schmal { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; padding: 0; }
+
+.bewegung-liste {
+  position: absolute; right: 20px; top: 110px; z-index: 5; padding: 8px; border-radius: 12px;
+  background: rgba(12, 16, 30, 0.95); border: 1px solid rgba(140, 165, 230, 0.35);
+}
+.bewegung-liste[hidden] { display: none; }
+.bewegung-liste label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; cursor: pointer; }
+.bewegung-liste input { width: 20px; height: 20px; accent-color: var(--akzent); }
+.bewegung-liste .tempo { margin-left: auto; padding-left: 12px; }
+
+.ablaeufe {
+  position: absolute; left: 12px; bottom: 70px; margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 4px; max-width: min(300px, calc(100% - 24px));
+}
+.ablaeufe button {
+  display: block; width: 100%; min-height: 36px; padding: 4px 10px; text-align: left; cursor: pointer;
+  border-radius: 10px; border: 1px solid rgba(140, 165, 230, 0.25); background: var(--flaeche); font-size: 13px;
+}
+.ablaeufe small { display: block; color: var(--leise); font-size: 12px; }
+.tempo {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 11px;
+  letter-spacing: 0.04em; background: rgba(127, 178, 255, 0.18); color: var(--akzent);
+}
+.tempo-Zeitraffer { background: rgba(255, 166, 58, 0.18); color: #ffc27a; }
+.tempo-Zeitlupe { background: rgba(141, 255, 176, 0.16); color: #9dffbe; }
