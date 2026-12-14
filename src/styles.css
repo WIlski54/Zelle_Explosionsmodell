@@ -49,9 +49,10 @@ button { font: inherit; color: inherit; }
 
 .hinweis {
   position: absolute; right: 16px; bottom: max(14px, env(safe-area-inset-bottom)); margin: 0;
-  max-width: 220px; font-size: 12px; color: var(--leise); text-align: right;
+  max-width: 240px; font-size: 12px; color: var(--leise); text-align: right; pointer-events: none;
 }
-@media (max-width: 900px) { .hinweis { display: none; } }
+.hinweis p { margin: 0 0 6px; }
+.hinweis-explosion { color: var(--text); opacity: 0; transition: opacity 0.2s; }
 
 .schilder { position: absolute; inset: 0; pointer-events: none; }
 .schilder-linien { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -74,3 +75,30 @@ button { font: inherit; color: inherit; }
 }
 .massstab-balken { width: 100px; height: 7px; border: 2px solid var(--text); border-top: none; }
 .massstab small { font-size: 11px; color: var(--leise); }
+
+.leiste-rechts { display: flex; align-items: center; gap: 6px; }
+.klappen {
+  min-width: 44px; min-height: 36px; border-radius: 8px; border: 1px solid rgba(140, 165, 230, 0.35);
+  background: transparent; cursor: pointer; font-size: 18px; line-height: 1;
+}
+.leiste.eingeklappt { width: auto; min-width: 220px; padding: 6px 10px; }
+.leiste.eingeklappt #leiste-inhalt { display: none; }
+
+.schild small { display: block; font-size: 11px; color: var(--leise); }
+
+.tafel {
+  position: absolute; right: 72px; top: 110px; width: min(380px, calc(100% - 32px));
+  max-height: calc(100% - 110px - 200px); overflow: auto; padding: 14px 16px 12px;
+  border-radius: 14px; background: rgba(12, 16, 30, 0.92); border: 1px solid rgba(140, 165, 230, 0.35);
+  backdrop-filter: blur(8px); font-size: 15px; line-height: 1.45;
+}
+.tafel[hidden] { display: none; }
+.tafel-titel { margin: 0 36px 8px 0; font-size: 20px; }
+.tafel-text p { margin: 0 0 10px; }
+.tafel-text strong, .tafel-lehrplan strong { color: #ffd08a; }
+.tafel-lehrplan, .tafel-quelle { margin: 8px 0 0; font-size: 13px; color: var(--leise); }
+.tafel-zu {
+  position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: none; border-radius: 10px;
+  background: transparent; cursor: pointer; font-size: 26px; line-height: 1;
+}
+@media (max-width: 1000px) { .tafel { right: 12px; width: min(340px, calc(100% - 24px)); } }

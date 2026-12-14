@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './styles.css';
-import { ProgressSpring } from './motion.js';
-import { SCHICHTEN } from './teile.js';
+import { ProgressSpring, smoothstep } from './motion.js';
+import { SCHICHTEN, TEILE, schicht } from './teile.js';
 import { versatzBei } from './stapel.js';
 import { passendeEntfernung, mische } from './kamera.js';
 import { baueZelle } from './platzhalter.js';
@@ -16,6 +16,9 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { ergaenzeKleinteile } from './kleinteile.js';
 import { massstab, bildpunkteProMikrometer } from './massstab.js';
 import { Bildzeitmesser } from './leistung.js';
+import { waehleTreffer, waehlbareTeile, hervorhebbareTeile } from './antippen.js';
+import { Hervorhebung } from './hervorheben.js';
+import { Tafel } from './tafel.js';
 
 const $ = (s) => document.querySelector(s);
 const viewport = $('#viewport');
@@ -99,6 +102,7 @@ function wendeAn(p) {
   for (const s of schichten) {
     const [x, y, z] = versatzBei(s.ruhe, s.ordnung, p);
     s.gruppe.position.set(s.basis.x + x, s.basis.y + y, s.basis.z + z);
+    s.gruppe.userData.versatz = [x, y, z];
   }
 }
 
@@ -206,11 +210,19 @@ for (const k of knoepfe) k.addEventListener('click', () => { stoppeAuto(); setze
 $('#abspielen').addEventListener('click', () => (auto ? stoppeAuto() : starteAuto()));
 $('#zoom-rein').addEventListener('click', () => zoome(0.8));
 $('#zoom-raus').addEventListener('click', () => zoome(1.25));
-$('#zuruecksetzen').addEventListener('click', () => { if (!zelle) return; stoppeAuto(); feder.reset(0); wendeAn(0); startAnsicht(); });
+$('#zuruecksetzen').addEventListener('click', () => { if (!zelle) return; stoppeAuto(); waehleAb(); feder.reset(0); wendeAn(0); startAnsicht(); });
 
 let namenAn = false;
 const schilder = new Schilder($('#schilder'));
-schilder.setze(SCHICHTEN.map((s) => ({ id: s.id, text: s.name })));
+// Zusätzliche Schilder an einzelnen Objekten (Nukleolus: eigenes Schild, sichtbar wie die inneren Schichten).
+let extraSchilder = []; // [{ id, objekt, mitte, ordnung }]
+function setzeSchilder() {
+  schilder.setze([
+    ...SCHICHTEN.map((s) => ({ id: s.id, text: s.name, zusatz: TEILE[s.id].zusatz })),
+    ...extraSchilder.map((e) => ({ id: e.id, text: TEILE[e.id].name })),
+  ]);
+}
+setzeSchilder();
 $('#namen').addEventListener('click', (e) => {
   namenAn = !namenAn;
   e.currentTarget.setAttribute('aria-pressed', String(namenAn));
@@ -222,6 +234,63 @@ function setzeLeuchten(an, grund = '') {
   $('#leuchten').title = grund;
 }
 $('#leuchten').addEventListener('click', () => setzeLeuchten(!leuchten));
+
+// ---------------------------------------------------------------- Antippen und Erklärtafel
+let hervor = null;
+let waehlbar = [];
+const tafel = new Tafel($('#tafel'), { schliessen: () => waehleAb() });
+
+function waehle(teil) {
+  hervor?.setze(teil);
+  tafel.zeige(teil);
+}
+function waehleAb() {
+  hervor?.setze(null);
+  tafel.verstecke();
+}
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') waehleAb(); });
+
+const strahl = new THREE.Raycaster();
+function trefferBei(x, y) {
+  const r = viewport.getBoundingClientRect();
+  strahl.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), camera);
+  return strahl.intersectObjects(waehlbar, false);
+}
+// Strahl durch die Tippstelle; verfehlt er das Modell, Ringe von 9 und 18 px (Fingerspitze, wie bei der Biene).
+function waehleBei(x, y) {
+  let teil = waehleTreffer(trefferBei(x, y));
+  for (const radius of [9, 18]) {
+    for (let i = 0; i < 8 && !teil; i++) {
+      const w = (i * Math.PI) / 4;
+      teil = waehleTreffer(trefferBei(x + Math.cos(w) * radius, y + Math.sin(w) * radius));
+    }
+  }
+  if (teil) waehle(teil);
+  else waehleAb();
+}
+
+// Tipp = kurzer Druck ohne Bewegung mit einem Finger bzw. der linken Maustaste (Ziehen dreht weiter).
+let tipp = null;
+viewport.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) { tipp = null; return; }
+  tipp = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), grenze: e.pointerType === 'mouse' ? 6 : 10 };
+});
+viewport.addEventListener('pointermove', (e) => {
+  if (tipp && e.pointerId === tipp.id && Math.hypot(e.clientX - tipp.x, e.clientY - tipp.y) > tipp.grenze) tipp = null;
+});
+viewport.addEventListener('pointerup', (e) => {
+  const t = tipp;
+  tipp = null;
+  if (t && e.pointerId === t.id && performance.now() - t.t < 600 && zelle) waehleBei(e.clientX, e.clientY);
+});
+
+$('#leiste-klappen').addEventListener('click', (e) => {
+  const zu = $('.leiste').classList.toggle('eingeklappt');
+  e.currentTarget.setAttribute('aria-expanded', String(!zu));
+  e.currentTarget.setAttribute('aria-label', zu ? 'Bedienung ausklappen' : 'Bedienung einklappen');
+  e.currentTarget.textContent = zu ? '▴' : '▾';
+  groesse();
+});
 
 const massstabEl = $('#massstab');
 let letzterMassstab = '';
@@ -242,14 +311,18 @@ function zeichneSchilder(p) {
   const h = viewport.clientHeight;
   const anker = new Map();
   const deckkraft = new Map();
+  // Punkte hinter der Kamera oder außerhalb des Bildes bekommen kein Schild.
+  const setze = (id, punkt, ordnung) => {
+    const v = punkt.project(camera);
+    const imBild = v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+    anker.set(id, imBild ? { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h } : null);
+    deckkraft.set(id, namenAn ? schildDeckkraft(ordnung, p) : 0);
+  };
   for (const s of schichten) {
     const [x, y, z] = versatzBei(s.ruhe, s.ordnung, p);
-    const v = new THREE.Vector3(s.ruhe[0] + x, s.ruhe[1] + y, s.ruhe[2] + z).project(camera);
-    // Schichten hinter der Kamera oder außerhalb des Bildes bekommen kein Schild.
-    const imBild = v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
-    anker.set(s.id, imBild ? { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h } : null);
-    deckkraft.set(s.id, namenAn ? schildDeckkraft(s.ordnung, p) : 0);
+    setze(s.id, new THREE.Vector3(s.ruhe[0] + x, s.ruhe[1] + y, s.ruhe[2] + z), s.ordnung);
   }
+  for (const e of extraSchilder) setze(e.id, e.mitte.clone().applyMatrix4(e.objekt.matrixWorld), e.ordnung);
   const oben = $('.kopf').getBoundingClientRect().bottom;
   const unten = h - $('.leiste').getBoundingClientRect().top + massstabUnten;
   schilder.zeichne(anker, deckkraft, w, h, { oben, unten });
@@ -259,6 +332,7 @@ function zeigeStand(p) {
   if (!reglerZiehen) regler.value = String(Math.round(feder.target * 1000));
   ausgabe.textContent = `${Math.round(p * 100)} %`;
   for (const k of knoepfe) k.setAttribute('aria-pressed', String(Math.abs(Number(k.dataset.wert) - feder.target) < 0.02));
+  $('#hinweis-explosion').style.opacity = String(smoothstep(0.15, 0.4, p));
   viewport.dataset.oeffnung = p.toFixed(3);
 }
 
@@ -275,6 +349,7 @@ function groesse() {
   const eng = w < 1000;
   massstabEl.style.bottom = eng ? `${unten + 8}px` : '';
   massstabUnten = eng ? massstabEl.offsetHeight + 8 : 0;
+  $('#hinweis').style.bottom = eng ? `${unten + 8}px` : '';
   freiAnteil = Math.max(0.3, (h - oben - unten) / h);
   camera.setViewOffset(w, h, 0, (unten - oben) / 2, w, h);
   camera.updateProjectionMatrix();
@@ -294,6 +369,7 @@ function bild(zeit) {
     if ((autoRichtung > 0 && feder.target === 1) || (autoRichtung < 0 && feder.target === 0)) stoppeAuto();
   }
   verarbeiteTouch();
+  hervor?.aktualisiere(dt, ruhig.matches);
   const p = feder.step(ruhig.matches ? dt * 2 : dt);
   wendeAn(p);
   folgeRahmen(p);
@@ -321,6 +397,14 @@ ladeZelle(`${import.meta.env.BASE_URL}models/zelle.glb`)
   .then((neu) => {
     ergaenzeKleinteile(neu);
     setzeZelle(neu);
+    hervor = new Hervorhebung(hervorhebbareTeile(neu));
+    waehlbar = waehlbareTeile(neu);
+    const nukleolus = neu.getObjectByName('nukleolus');
+    if (nukleolus) {
+      nukleolus.geometry.computeBoundingBox();
+      extraSchilder = [{ id: 'nukleolus', objekt: nukleolus, mitte: nukleolus.geometry.boundingBox.getCenter(new THREE.Vector3()), ordnung: schicht('kern').ordnung }];
+      setzeSchilder();
+    }
     groesse();
     startAnsicht();
     $('#laden').hidden = true;
@@ -328,4 +412,4 @@ ladeZelle(`${import.meta.env.BASE_URL}models/zelle.glb`)
   });
 
 // Für Browsertests: Öffnung setzen und lesen.
-window.__zelle = { setzeOeffnung, get oeffnung() { return feder.value; } };
+window.__zelle = { setzeOeffnung, get oeffnung() { return feder.value; }, waehle, waehleAb, get auswahl() { return tafel.teil; } };

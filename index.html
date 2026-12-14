@@ -22,7 +22,7 @@
         <div>
           <span class="zeile">ZELLBIOLOGIE · EF/Q1</span>
           <h1>Tierische Zelle</h1>
-          <p>Explosionsmodell · Modellstudie</p>
+          <p>Explosionsmodell · Teile antippen für Erklärungen</p>
         </div>
         <nav aria-label="Ansicht">
           <button id="namen" class="knopf" aria-pressed="false">Namen</button>
@@ -31,23 +31,41 @@
         </nav>
       </header>
       <section class="leiste" aria-label="Öffnung der Zelle steuern">
-        <div class="leiste-oben"><span class="zeile">ÖFFNUNG</span><output id="oeffnung-wert" for="oeffnung">0 %</output></div>
-        <label class="sr-only" for="oeffnung">Öffnung der Zelle</label>
-        <input id="oeffnung" type="range" min="0" max="1000" value="0" step="1" />
-        <div class="leiste-unten">
-          <div class="voreinstellungen">
-            <button data-wert="0" aria-pressed="true">Zelle</button>
-            <button data-wert="0.5" aria-pressed="false">Halb offen</button>
-            <button data-wert="1" aria-pressed="false">Stapel</button>
+        <div class="leiste-oben">
+          <span class="zeile">ÖFFNUNG</span>
+          <span class="leiste-rechts">
+            <output id="oeffnung-wert" for="oeffnung">0 %</output>
+            <button id="leiste-klappen" class="klappen" aria-expanded="true" aria-controls="leiste-inhalt" aria-label="Bedienung einklappen">▾</button>
+          </span>
+        </div>
+        <div id="leiste-inhalt">
+          <label class="sr-only" for="oeffnung">Öffnung der Zelle</label>
+          <input id="oeffnung" type="range" min="0" max="1000" value="0" step="1" />
+          <div class="leiste-unten">
+            <div class="voreinstellungen">
+              <button data-wert="0" aria-pressed="true">Zelle</button>
+              <button data-wert="0.5" aria-pressed="false">Halb offen</button>
+              <button data-wert="1" aria-pressed="false">Stapel</button>
+            </div>
+            <button id="abspielen" class="knopf">Abspielen</button>
           </div>
-          <button id="abspielen" class="knopf">Abspielen</button>
         </div>
       </section>
       <div class="zoom" aria-label="Vergrößerung">
         <button id="zoom-rein" aria-label="Vergrößern">+</button>
         <button id="zoom-raus" aria-label="Verkleinern">−</button>
       </div>
-      <p class="hinweis">Farben sind künstlich – lebende Zellen sind fast farblos.</p>
+      <div id="hinweis" class="hinweis">
+        <p>Die Farben sind künstlich. Echte Zellen sind fast farblos und durchsichtig. Die Farben helfen nur, die Bestandteile zu unterscheiden.</p>
+        <p id="hinweis-explosion" class="hinweis-explosion">In der lebenden Zelle liegen die Organellen dicht gepackt: Fast die Hälfte des Volumens sind Organellen.</p>
+      </div>
+      <aside id="tafel" class="tafel" hidden aria-live="polite" aria-labelledby="tafel-titel">
+        <button class="tafel-zu" aria-label="Erklärung schließen">×</button>
+        <h2 id="tafel-titel" class="tafel-titel"></h2>
+        <div class="tafel-text"></div>
+        <p class="tafel-lehrplan"></p>
+        <p class="tafel-quelle"></p>
+      </aside>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
