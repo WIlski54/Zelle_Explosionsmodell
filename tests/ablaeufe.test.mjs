@@ -6,6 +6,9 @@ import { ergaenzeKleinteile } from '../src/kleinteile.js';
 import { Zytosol } from '../src/ablaeufe/zytosol.js';
 import { Mitochondrien, teileMitochondrienAuf } from '../src/ablaeufe/mitochondrien.js';
 import { teilVon } from '../src/antippen.js';
+import { Kernporen, porenLagen, POREN } from '../src/ablaeufe/kernporen.js';
+import { kernWert } from '../src/lage.js';
+import { KERNMITTE } from '../src/ablaeufe/werkzeug.js';
 
 const zelle = ergaenzeKleinteile(await ladeZelleInNode());
 const boxVorher = new THREE.Box3().setFromObject(zelle.getObjectByName('mitochondrien'));
@@ -53,6 +56,30 @@ test('Zytosol: freie Ribosomen zittern dezent und werden zurückgesetzt', () => 
   assert.ok(max > 0.01 && max < 0.25, String(max));
   ablauf.entferne();
   assert.deepEqual([...rib.instanceMatrix.array], [...vorher]);
+});
+
+test('Kernporen liegen auf der Kernhülle, Normalen zeigen nach außen', () => {
+  const lagen = porenLagen(zelle.getObjectByName('kernporen'));
+  assert.ok(lagen.length >= 40, String(lagen.length));
+  for (const { p, n } of lagen) {
+    assert.ok(Math.abs(kernWert(p) - 1) < 0.12, `kernWert ${kernWert(p)}`);
+    assert.ok(n.dot(p.clone().sub(KERNMITTE)) > 0);
+  }
+});
+
+test('Kernporen: Teilchen treten hinaus und hinein, beim Beenden ist alles weg', () => {
+  const kern = zelle.getObjectByName('kern');
+  const vorher = kern.children.length;
+  const ablauf = new Kernporen({ zelle });
+  assert.equal(ablauf.poren.length, POREN.aktiv);
+  const arten = new Set();
+  for (let t = 0; t < 30; t += 1 / 30) {
+    ablauf.aktualisiere(1 / 30);
+    for (const tl of ablauf.teilchen) arten.add(`${tl.art.name}:${tl.art.raus}`);
+  }
+  assert.ok(arten.has('mRNA:true') && arten.has('Protein:false'), [...arten].join());
+  ablauf.entferne();
+  assert.equal(kern.children.length, vorher);
 });
 
 export { zelle };
