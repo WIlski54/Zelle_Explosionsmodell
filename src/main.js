@@ -69,11 +69,15 @@ const kugelAuf = kugelBei(1);
 wendeAn(0);
 
 // ---------------------------------------------------------------- Kamera folgt dem Öffnungsgrad
+// Anteil der Bildhöhe zwischen Kopf und Bedienleiste; dort soll das Modell Platz finden (siehe groesse()).
+let freiAnteil = 1;
+
 function rahmen(p) {
   const t = smoothstep(0, 1, p);
+  const fovFrei = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * freiAnteil));
   return {
     ziel: kugelZu.center.clone().lerp(kugelAuf.center, t),
-    entfernung: passendeEntfernung(mische(kugelZu.radius, kugelAuf.radius, t), camera.fov, camera.aspect),
+    entfernung: passendeEntfernung(mische(kugelZu.radius, kugelAuf.radius, t), fovFrei, camera.aspect / freiAnteil),
   };
 }
 let letzterRahmen = null;
@@ -157,7 +161,9 @@ function zeichneSchilder(p) {
   for (const s of schichten) {
     const [x, y, z] = versatzBei(s.ruhe, s.ordnung, p);
     const v = new THREE.Vector3(s.ruhe[0] + x, s.ruhe[1] + y, s.ruhe[2] + z).project(camera);
-    anker.set(s.id, v.z < 1 ? { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h } : null);
+    // Schichten hinter der Kamera oder außerhalb des Bildes bekommen kein Schild.
+    const imBild = v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+    anker.set(s.id, imBild ? { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h } : null);
     deckkraft.set(s.id, namenAn ? schildDeckkraft(s.ordnung, p) : 0);
   }
   const oben = $('.kopf').getBoundingClientRect().bottom;
@@ -177,6 +183,11 @@ function groesse() {
   const h = viewport.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  // Bildmitte in die Mitte des freien Bereichs zwischen Kopf und Bedienleiste schieben.
+  const oben = $('.kopf').getBoundingClientRect().bottom;
+  const unten = h - $('.leiste').getBoundingClientRect().top;
+  freiAnteil = Math.max(0.3, (h - oben - unten) / h);
+  camera.setViewOffset(w, h, 0, (unten - oben) / 2, w, h);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', groesse);

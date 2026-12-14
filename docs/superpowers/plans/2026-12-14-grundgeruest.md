@@ -1483,3 +1483,14 @@ Die Konfiguration `launch.json` liegt außerhalb des Repositorys und wird nicht 
 | Schalter Namen, Schilder seitlich mit Linien | Task 8, 10 | – |
 | Hinweis „Farben sind künstlich“ | Task 10 | Maßstabsbalken: Plan 3 |
 | Bewegung, Antippen, Erklärtafeln, Detailansichten, Protokoll | – | Pläne 4 bis 7 |
+
+---
+
+## Abweichungen bei der Umsetzung (14.12.2026)
+
+- **Kamerarahmen:** Der Stapel verschwand unten hinter der Bedienleiste, weil der Kameraabstand mit der ganzen Fensterhöhe rechnete. `main.js` berechnet jetzt in `groesse()` den freien Anteil zwischen Kopf und Leiste (`freiAnteil`) und verschiebt die Bildmitte dorthin (`camera.setViewOffset`); `rahmen()` passt die Kugel in diesen freien Bereich ein.
+- **Schilder außerhalb des Bildes:** Schichten, deren Mitte außerhalb des Bildes liegt, bekommen kein Schild mehr (sonst wurden Schilder an den Rand gedrückt, mit Linien ins Leere).
+- **Test smoothstep:** Vergleich mit Toleranz statt exakt (Gleitkomma 0,5000000000000001).
+- **Vorschau-Konfiguration** liegt in `Tierzelle/.claude/launch.json` (Arbeitsordner der Sitzung), `.claude/` steht in `.gitignore`.
+
+**Für Plan 2/3 beobachtet:** Im Stapel überlappen Mitochondrien und Bläschen senkrecht, weil sie in der Zelle über die ganze Höhe verteilt sind. Die Schichten brauchen im echten Modell eine flachere Verteilung oder mehr Stapelabstand.
