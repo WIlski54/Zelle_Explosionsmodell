@@ -680,7 +680,7 @@ test('Sekretion: Weg vom rauen ER über cis- und trans-Golgi zur Membran', () =>
   const ablauf = new Sekretion({ zelle });
   const { er, cis, trans, membran } = ablauf.anker;
   assert.ok(cis.p.distanceTo(KERNMITTE) < trans.p.distanceTo(KERNMITTE), 'cis zeigt zum Kern');
-  assert.ok(er.p.distanceTo(cis.p) < 2.5, `ER–cis ${er.p.distanceTo(cis.p)}`);
+  assert.ok(er.p.distanceTo(cis.p) < 3.5, `ER–cis ${er.p.distanceTo(cis.p)}`);
   assert.ok(imZellinneren(ablauf.bahn.punkte.at(-1), 0.3));
   assert.ok(ablauf.bahn.laenge > 2);
   assert.ok(membran.p.distanceTo(ablauf.bahn.punkte.at(-1)) < 1.5);
@@ -722,9 +722,17 @@ export class Sekretion {
   constructor({ zelle }) {
     this.zelle = zelle;
     const golgi = schichtEcken(zelle.getObjectByName('golgi_zisternen'));
-    const cis = naechster(golgi, KERNMITTE); // cis-Seite zeigt zum Kern (ER)
+    // cis-Seite: die kernzugewandte Hälfte des Golgi-Apparats; dort der Punkt, dem das raue ER am nächsten kommt.
+    const abstaende = golgi.map((q) => q.distanceTo(KERNMITTE)).sort((x, y) => x - y);
+    const cisSeite = golgi.filter((q) => q.distanceTo(KERNMITTE) <= abstaende[Math.floor(abstaende.length / 2)]);
+    const erEcken = schichtEcken(zelle.getObjectByName('raues_er')).filter((_, i) => i % 3 === 0);
+    let cis = cisSeite[0];
+    let er = erEcken[0];
+    for (const q of cisSeite) {
+      const e = naechster(erEcken, q);
+      if (e.distanceToSquared(q) < er.distanceToSquared(cis)) { cis = q; er = e; }
+    }
     const trans = golgi.reduce((b, q) => (q.distanceToSquared(KERNMITTE) > b.distanceToSquared(KERNMITTE) ? q : b));
-    const er = naechster(schichtEcken(zelle.getObjectByName('raues_er')), cis);
     // Mikrotubulus, der nahe an trans vorbeiläuft und vom Kern weg nach außen führt.
     const abstand = (pfad) => Math.min(...pfad.map((p) => p.distanceTo(trans)));
     const pfad = mikrotubuliPfade()

@@ -7,7 +7,9 @@ import { Zytosol } from '../src/ablaeufe/zytosol.js';
 import { Mitochondrien, teileMitochondrienAuf } from '../src/ablaeufe/mitochondrien.js';
 import { teilVon } from '../src/antippen.js';
 import { Kernporen, porenLagen, POREN } from '../src/ablaeufe/kernporen.js';
-import { kernWert } from '../src/lage.js';
+import { kernWert, imZellinneren } from '../src/lage.js';
+import { Sekretion } from '../src/ablaeufe/sekretion.js';
+import { Endozytose } from '../src/ablaeufe/endozytose.js';
 import { KERNMITTE } from '../src/ablaeufe/werkzeug.js';
 
 const zelle = ergaenzeKleinteile(await ladeZelleInNode());
@@ -80,6 +82,33 @@ test('Kernporen: Teilchen treten hinaus und hinein, beim Beenden ist alles weg',
   assert.ok(arten.has('mRNA:true') && arten.has('Protein:false'), [...arten].join());
   ablauf.entferne();
   assert.equal(kern.children.length, vorher);
+});
+
+test('Sekretion: Weg vom rauen ER über cis- und trans-Golgi zur Membran', () => {
+  const ablauf = new Sekretion({ zelle });
+  const { er, cis, trans, membran } = ablauf.anker;
+  assert.ok(cis.p.distanceTo(KERNMITTE) < trans.p.distanceTo(KERNMITTE), 'cis zeigt zum Kern');
+  assert.ok(er.p.distanceTo(cis.p) < 3.5, `ER–cis ${er.p.distanceTo(cis.p)}`);
+  assert.ok(imZellinneren(ablauf.bahn.punkte.at(-1), 0.3));
+  assert.ok(ablauf.bahn.laenge > 2);
+  assert.ok(membran.p.distanceTo(ablauf.bahn.punkte.at(-1)) < 1.5);
+  const texte = laufe(ablauf, ablauf.gesamt + 1);
+  assert.equal(texte.size, ablauf.schritte.length - 1 + 1, [...texte].join(' | '));
+  assert.ok([...texte].some((t) => t.includes('Mikrotubulus')));
+  ablauf.entferne();
+  assert.equal(zelle.getObjectByName('ablauf_sekretion'), undefined);
+});
+
+test('Endozytose: vier Schritte, frühes Endosom nahe der Membran, Lysosom näher am Kern', () => {
+  const ablauf = new Endozytose({ zelle });
+  const { membran, endosom, lysosom } = ablauf.anker;
+  assert.ok(membran.p.y > 0, 'obere Membran');
+  assert.ok(membran.p.distanceTo(endosom.p) < 3.5, `Membran–Endosom ${membran.p.distanceTo(endosom.p)}`);
+  assert.ok(kernWert(lysosom.p) < kernWert(endosom.p));
+  const texte = laufe(ablauf, ablauf.gesamt + 1);
+  assert.deepEqual([...new Set([...texte].map((t) => t[0]))].sort(), ['1', '2', '3', '4']);
+  ablauf.entferne();
+  assert.equal(zelle.getObjectByName('ablauf_endozytose'), undefined);
 });
 
 export { zelle };
