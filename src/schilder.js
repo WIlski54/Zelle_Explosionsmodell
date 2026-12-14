@@ -40,13 +40,18 @@ export class Schilder {
     this.eintraege = [];
   }
 
-  // liste: [{ id, text }]
+  // liste: [{ id, text, zusatz? }]
   setze(liste) {
     for (const e of this.eintraege) { e.el.remove(); e.linie.remove(); e.punkt.remove(); }
-    this.eintraege = liste.map(({ id, text }) => {
+    this.eintraege = liste.map(({ id, text, zusatz }) => {
       const el = document.createElement('div');
       el.className = 'schild';
       el.textContent = text;
+      if (zusatz) {
+        const z = document.createElement('small');
+        z.textContent = zusatz;
+        el.append(z);
+      }
       el.dataset.teil = id;
       const linie = document.createElementNS(SVG, 'line');
       const punkt = document.createElementNS(SVG, 'circle');
