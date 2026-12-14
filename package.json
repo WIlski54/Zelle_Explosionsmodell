@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.mjs",
-    "model:build": "\"C:/Program Files/Blender Foundation/Blender 5.1/blender.exe\" --background --factory-startup --python-exit-code 1 --python model/build_zelle.py && node model/optimize.mjs"
+    "model:build": "node model/bauen.mjs"
   },
   "dependencies": {
     "three": "^0.180.0"

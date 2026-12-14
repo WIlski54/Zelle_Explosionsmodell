@@ -1,0 +1,260 @@
+"""Tierische Zelle - reproduzierbares Blender-Modell (Plan 2).
+
+Aufruf aus dem Projektordner:  npm run model:build
+  (Blender 5.1 --background --factory-startup --python-exit-code 1 --python model/build_zelle.py,
+   danach node model/optimize.mjs)
+
+Einheit 1 = 1 µm. Blender-Achsen: x, y waagerecht, z oben; der glTF-Export dreht auf y oben.
+Maße, Lage und Darstellungsregeln: docs/steckbrief-tierzelle.md. Fester Zufallsstartwert:
+jeder Lauf erzeugt dieselbe Zelle.
+"""
+import math
+import random
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector, noise
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW = ROOT / 'model' / 'zelle.raw.glb'
+BLEND = ROOT / 'model' / 'zelle.blend'
+SAAT = 20261214
+random.seed(SAAT)
+noise.seed_set(SAAT)
+
+IDS = ['membran_oben', 'zytoskelett', 'kern', 'rer', 'ser',
+       'golgi', 'mitochondrien', 'blaeschen', 'zentrosom', 'membran_unten']
+ZELLE_R, ZELLE_H = 10.0, 4.0
+KERN = Vector((-2.0, 0.5, 0.0))
+KERN_R = Vector((3.75, 3.75, 2.4))
+ZENTROSOM = Vector((2.6, -1.4, 0.4))
+GOLGI_WINKEL = math.atan2(ZENTROSOM.y - KERN.y, ZENTROSOM.x - KERN.x)  # Richtung Kern -> Zentrosom
+PI = math.pi
+BELEGT = []   # (Mittelpunkt, Radius) gesetzter Teile, damit sich Organellen nicht durchdringen
+BAU = {}
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def schicht(name):
+    def eintragen(funktion):
+        BAU[name] = funktion
+        return funktion
+    return eintragen
+
+
+# ---------------------------------------------------------------- Materialien
+STOFFE = {}
+
+
+def linear(hexfarbe):
+    srgb = [((hexfarbe >> s) & 255) / 255 for s in (16, 8, 0)]
+    return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb]
+
+
+def stoff(name, hexfarbe, leuchten=0.25, rauheit=0.45, alpha=1.0):
+    """Kunstfarbe wie in der Stilvorlage, leicht selbstleuchtend; alpha < 1 = durchscheinend."""
+    if name in STOFFE:
+        return STOFFE[name]
+    m = bpy.data.materials.new(name)
+    # Blender 5: Materialien haben immer einen Knotenbaum (use_nodes entfällt).
+    p = m.node_tree.nodes['Principled BSDF']
+    farbe = (*linear(hexfarbe), 1.0)
+    p.inputs['Base Color'].default_value = farbe
+    p.inputs['Roughness'].default_value = rauheit
+    p.inputs['Emission Color'].default_value = farbe
+    p.inputs['Emission Strength'].default_value = leuchten
+    if alpha < 1:
+        p.inputs['Alpha'].default_value = alpha
+        m.surface_render_method = 'BLENDED'
+        m.use_backface_culling = False
+    STOFFE[name] = m
+    return m
+
+
+# ---------------------------------------------------------------- Geometrie-Helfer
+def aufraeumen(bm):
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    lose = [v for v in bm.verts if not v.link_faces]
+    if lose:
+        bmesh.ops.delete(bm, geom=lose, context='VERTS')
+
+
+def neues_objekt(name, bm, material, eltern):
+    aufraeumen(bm)
+    bm.normal_update()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for poly in me.polygons:
+        poly.use_smooth = True
+    me.materials.append(material)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.parent = eltern
+    return ob
+
+
+def flaeche(bm, punkt, nu, nv, ring=False, behalte=None):
+    """Gitterfläche aus punkt(u, v), u und v in [0, 1]. ring: in u geschlossen."""
+    zeilen = [[bm.verts.new(punkt(i / nu, j / nv)) for i in range(nu if ring else nu + 1)]
+              for j in range(nv + 1)]
+    for j in range(nv):
+        for i in range(nu):
+            if behalte and not behalte((i + 0.5) / nu, (j + 0.5) / nv):
+                continue
+            i2 = (i + 1) % nu if ring else i + 1
+            bm.faces.new((zeilen[j][i], zeilen[j][i2], zeilen[j + 1][i2], zeilen[j + 1][i]))
+
+
+def verdicken(bm, dicke):
+    aufraeumen(bm)
+    bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=dicke)
+
+
+def ellipsoid(mitte, radien, lon, lat, s=1.0):
+    return Vector((mitte.x + radien.x * s * math.cos(lat) * math.cos(lon),
+                   mitte.y + radien.y * s * math.cos(lat) * math.sin(lon),
+                   mitte.z + radien.z * s * math.sin(lat)))
+
+
+def normale(mitte, radien, p):
+    return Vector(((p.x - mitte.x) / radien.x ** 2, (p.y - mitte.y) / radien.y ** 2,
+                   (p.z - mitte.z) / radien.z ** 2)).normalized()
+
+
+def ausrichtung(p, n, streckung=(1, 1, 1)):
+    return (Matrix.Translation(p) @ n.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+            @ Matrix.Diagonal((*streckung, 1)))
+
+
+def torus(bm, mitte, achse, R, r, nu=14, nv=6):
+    M = ausrichtung(mitte, achse)
+
+    def p(u, v):
+        a, b = u * 2 * PI, v * 2 * PI
+        return M @ Vector(((R + r * math.cos(b)) * math.cos(a), (R + r * math.cos(b)) * math.sin(a), r * math.sin(b)))
+    flaeche(bm, p, nu, nv, ring=True)
+
+
+def kapsel(bm, M, laenge, radius, biegung=0.0, nu=16, nv=22):
+    """Stäbchen entlang x: Halbkugel, Zylinder, Halbkugel; biegung krümmt es in y."""
+    halb = laenge / 2 - radius
+    viertel = PI * radius / 2
+    gesamt = 2 * viertel + 2 * halb
+
+    def p(u, v):
+        s = v * gesamt
+        if s < viertel:
+            w = -PI / 2 + s / radius
+            x, rr = -halb + radius * math.sin(w), radius * math.cos(w)
+        elif s <= viertel + 2 * halb:
+            x, rr = -halb + (s - viertel), radius
+        else:
+            w = (s - viertel - 2 * halb) / radius
+            x, rr = halb + radius * math.sin(w), radius * math.cos(w)
+        a = u * 2 * PI
+        q = Vector((x, rr * math.cos(a), rr * math.sin(a)))
+        q.y += biegung * (x / (laenge / 2)) ** 2
+        return M @ q
+    flaeche(bm, p, nu, nv, ring=True)
+
+
+def rohre(name, linien, radius, material, eltern):
+    """Glatte Röhren entlang der Punktlisten in linien (Bezierkurven, in ein Mesh umgewandelt)."""
+    cu = bpy.data.curves.new(name, 'CURVE')
+    cu.dimensions = '3D'
+    cu.bevel_depth = radius
+    cu.bevel_resolution = 2
+    cu.resolution_u = 4
+    cu.use_fill_caps = True
+    for punkte in linien:
+        sp = cu.splines.new('BEZIER')
+        sp.bezier_points.add(len(punkte) - 1)
+        for bp, p in zip(sp.bezier_points, punkte):
+            bp.co = p
+            bp.handle_left_type = bp.handle_right_type = 'AUTO'
+    hilfe = bpy.data.objects.new(name + '_kurve', cu)
+    bpy.context.scene.collection.objects.link(hilfe)
+    me = bpy.data.meshes.new_from_object(hilfe.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(hilfe)
+    bpy.data.curves.remove(cu)
+    me.name = name
+    for poly in me.polygons:
+        poly.use_smooth = True
+    me.materials.clear()
+    me.materials.append(material)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.parent = eltern
+    return ob
+
+
+def innerhalb_zelle(p, rand):
+    return (p.x ** 2 + p.y ** 2) / (ZELLE_R - rand) ** 2 + p.z ** 2 / (ZELLE_H - rand) ** 2 < 1
+
+
+def frei(p, radius):
+    """Außerhalb von Kern und rauem ER und ohne Berührung bereits gesetzter Teile."""
+    rel = Vector(((p.x - KERN.x) / (KERN_R.x * 1.5), (p.y - KERN.y) / (KERN_R.y * 1.5),
+                  (p.z - KERN.z) / (KERN_R.z * 1.5)))
+    return rel.length > 1 and all((p - q).length > radius + r for q, r in BELEGT)
+
+
+# ---------------------------------------------------------------- Plasmamembran
+def membran(name, oben, eltern):
+    """Halbe Zellhülle, leicht wellig; Membranproteine als zur Hälfte eingebettete Höcker."""
+    def p(u, v):
+        lon = u * 2 * PI
+        lat = v * PI / 2 if oben else -PI / 2 + v * PI / 2
+        n = Vector((math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat)))
+        w = 1 + 0.025 * noise.noise(n * 2.0 + Vector((3.1, 0.7, 1.9)))
+        return Vector((n.x * (ZELLE_R - 0.5) * w, n.y * (ZELLE_R - 0.5) * w, n.z * (ZELLE_H - 0.4) * w))
+
+    bm = bmesh.new()
+    flaeche(bm, p, 96, 24, ring=True)
+    verdicken(bm, 0.08)
+    neues_objekt(name + '_huelle', bm, stoff('Plasmamembran', 0x4a8cff, leuchten=0.35, alpha=0.22), eltern)
+
+    bm = bmesh.new()
+    for _ in range(70):
+        lon = random.uniform(0, 2 * PI)
+        lat = random.uniform(0.15, 1.2)
+        punkt = p(lon / (2 * PI), lat / (PI / 2) if oben else 1 - lat / (PI / 2))
+        n = Vector((punkt.x / ZELLE_R ** 2, punkt.y / ZELLE_R ** 2, punkt.z / ZELLE_H ** 2)).normalized()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.13, matrix=ausrichtung(punkt, n, (1, 1, 1.7)))
+    neues_objekt(name + '_proteine', bm, stoff('Membranproteine', 0x8fb8ff, leuchten=0.3), eltern)
+
+
+BAU['membran_oben'] = lambda e: membran('membran_oben', True, e)
+BAU['membran_unten'] = lambda e: membran('membran_unten', False, e)
+
+
+# ==== WEITERE SCHICHTEN (Tasks 5 bis 8 fügen hier ein) ====
+
+
+# ==== HAUPTTEIL ====
+wurzel = bpy.data.objects.new('zelle', None)
+bpy.context.scene.collection.objects.link(wurzel)
+for name in IDS:
+    leer = bpy.data.objects.new(name, None)
+    leer['schicht'] = name
+    bpy.context.scene.collection.objects.link(leer)
+    leer.parent = wurzel
+    if name in BAU:
+        BAU[name](leer)
+
+dreiecke = {}
+for ob in bpy.data.objects:
+    if ob.type == 'MESH':
+        dreiecke[ob.parent.name] = dreiecke.get(ob.parent.name, 0) + sum(len(p.vertices) - 2 for p in ob.data.polygons)
+print('DREIECKE', dreiecke, 'GESAMT', sum(dreiecke.values()))
+
+for ob in bpy.data.objects:
+    ob.select_set(True)
+bpy.ops.export_scene.gltf(filepath=str(RAW), export_format='GLB', use_selection=True, export_extras=True,
+                          export_cameras=False, export_lights=False, export_animations=False,
+                          export_yup=True, export_apply=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
+print('ZELLE-EXPORT OK', RAW)
