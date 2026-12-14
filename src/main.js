@@ -9,6 +9,13 @@ import { baueZelle } from './platzhalter.js';
 import { ladeZelle } from './laden.js';
 import { Schilder, schildDeckkraft } from './schilder.js';
 import { bindeEingabe } from './eingabe.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ergaenzeKleinteile } from './kleinteile.js';
+import { massstab, bildpunkteProMikrometer } from './massstab.js';
+import { Bildzeitmesser } from './leistung.js';
 
 const $ = (s) => document.querySelector(s);
 const viewport = $('#viewport');
@@ -28,6 +35,15 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 viewport.append(renderer.domElement);
+
+// Leuchteffekt (Bloom) wie in der Stilvorlage; schwache Geräte schalten ihn nach dem Start selbst ab.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.4, 0.8);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+let leuchten = true;
+const messer = new Bildzeitmesser();
 
 scene.add(new THREE.HemisphereLight(0x9fc4ff, 0x120a1c, 1.1));
 const licht = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -172,6 +188,27 @@ $('#namen').addEventListener('click', (e) => {
   e.currentTarget.setAttribute('aria-pressed', String(namenAn));
 });
 
+function setzeLeuchten(an, grund = '') {
+  leuchten = an;
+  $('#leuchten').setAttribute('aria-pressed', String(an));
+  $('#leuchten').title = grund;
+}
+$('#leuchten').addEventListener('click', () => setzeLeuchten(!leuchten));
+
+const massstabEl = $('#massstab');
+let letzterMassstab = '';
+function zeigeMassstab() {
+  const m = massstab(bildpunkteProMikrometer(viewport.clientHeight, camera.fov, camera.position.distanceTo(controls.target)));
+  const px = Math.round(m.px);
+  if (`${m.text}|${px}` === letzterMassstab) return;
+  letzterMassstab = `${m.text}|${px}`;
+  massstabEl.querySelector('.massstab-balken').style.width = `${px}px`;
+  massstabEl.querySelector('.massstab-text').textContent = m.text;
+}
+
+// Schmale Bildschirme: Maßstab über der Bedienleiste; die Schilder bleiben darüber.
+let massstabUnten = 0;
+
 function zeichneSchilder(p) {
   const w = viewport.clientWidth;
   const h = viewport.clientHeight;
@@ -186,7 +223,7 @@ function zeichneSchilder(p) {
     deckkraft.set(s.id, namenAn ? schildDeckkraft(s.ordnung, p) : 0);
   }
   const oben = $('.kopf').getBoundingClientRect().bottom;
-  const unten = h - $('.leiste').getBoundingClientRect().top;
+  const unten = h - $('.leiste').getBoundingClientRect().top + massstabUnten;
   schilder.zeichne(anker, deckkraft, w, h, { oben, unten });
 }
 
@@ -201,10 +238,15 @@ function groesse() {
   const w = viewport.clientWidth;
   const h = viewport.clientHeight;
   renderer.setSize(w, h, false);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(w, h);
   camera.aspect = w / h;
   // Bildmitte in die Mitte des freien Bereichs zwischen Kopf und Bedienleiste schieben.
   const oben = $('.kopf').getBoundingClientRect().bottom;
   const unten = h - $('.leiste').getBoundingClientRect().top;
+  const eng = w < 1000;
+  massstabEl.style.bottom = eng ? `${unten + 8}px` : '';
+  massstabUnten = eng ? massstabEl.offsetHeight + 8 : 0;
   freiAnteil = Math.max(0.3, (h - oben - unten) / h);
   camera.setViewOffset(w, h, 0, (unten - oben) / 2, w, h);
   camera.updateProjectionMatrix();
@@ -228,7 +270,10 @@ function bild(zeit) {
   wendeAn(p);
   folgeRahmen(p);
   controls.update();
-  renderer.render(scene, camera);
+  if (leuchten) composer.render();
+  else renderer.render(scene, camera);
+  if (leuchten && messer.melde(dt * 1000) === 'schwach') setzeLeuchten(false, 'Zur Schonung des Geräts ausgeschaltet');
+  zeigeMassstab();
   zeichneSchilder(p);
   zeigeStand(p);
 }
@@ -236,7 +281,9 @@ function bild(zeit) {
 // Modell laden; schlägt das fehl, zeigt der Viewer die Platzhalter-Zelle.
 ladeZelle(`${import.meta.env.BASE_URL}models/zelle.glb`)
   .then(({ zelle: geladen, ersetzt }) => {
-    if (ersetzt.length) console.info('Aus dem Platzhalter ergänzt:', ersetzt.join(', '));
+    // Das Zytoskelett entsteht immer im Viewer (zytoskelett.js); alles andere kommt aus der Datei.
+    const unerwartet = ersetzt.filter((id) => id !== 'zytoskelett');
+    if (unerwartet.length) console.info('Aus dem Platzhalter ergänzt:', unerwartet.join(', '));
     return geladen;
   })
   .catch((fehler) => {
@@ -244,6 +291,7 @@ ladeZelle(`${import.meta.env.BASE_URL}models/zelle.glb`)
     return baueZelle();
   })
   .then((neu) => {
+    ergaenzeKleinteile(neu);
     setzeZelle(neu);
     groesse();
     startAnsicht();

@@ -67,3 +67,10 @@ button { font: inherit; color: inherit; }
 
 .laden { position: absolute; inset: 0; display: grid; place-items: center; color: var(--leise); font-size: 18px; pointer-events: none; }
 .laden[hidden] { display: none; }
+
+.massstab {
+  position: absolute; left: 16px; bottom: max(14px, env(safe-area-inset-bottom));
+  display: grid; justify-items: start; gap: 3px; font-size: 13px; pointer-events: none;
+}
+.massstab-balken { width: 100px; height: 7px; border: 2px solid var(--text); border-top: none; }
+.massstab small { font-size: 11px; color: var(--leise); }

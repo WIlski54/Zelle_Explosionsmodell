@@ -13,6 +13,11 @@
       <div id="viewport" aria-label="Drehbares 3D-Modell einer tierischen Zelle"></div>
       <div id="schilder" class="schilder" aria-hidden="true"></div>
       <div id="laden" class="laden" role="status">Die Zelle wird geladen …</div>
+      <div id="massstab" class="massstab" title="Zelle, Kern und Mitochondrien sind maßstäblich. Membranen, Ribosomen, Vesikel, Kernporen und Filamente sind vergrößert, sonst wären sie unsichtbar. Ihre Anzahl ist stark verringert.">
+        <div class="massstab-balken"></div>
+        <span class="massstab-text">5 µm</span>
+        <small>Kleinteile vergrößert</small>
+      </div>
       <header class="kopf">
         <div>
           <span class="zeile">ZELLBIOLOGIE · EF/Q1</span>
@@ -21,6 +26,7 @@
         </div>
         <nav aria-label="Ansicht">
           <button id="namen" class="knopf" aria-pressed="false">Namen</button>
+          <button id="leuchten" class="knopf" aria-pressed="true">Leuchten</button>
           <button id="zuruecksetzen" class="knopf">Ansicht zurücksetzen</button>
         </nav>
       </header>
