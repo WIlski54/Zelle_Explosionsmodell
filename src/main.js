@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './styles.css';
-import { ProgressSpring, smoothstep } from './motion.js';
+import { ProgressSpring } from './motion.js';
 import { SCHICHTEN } from './teile.js';
 import { versatzBei } from './stapel.js';
 import { passendeEntfernung, mische } from './kamera.js';
@@ -46,8 +46,10 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 // ---------------------------------------------------------------- Zelle und Stapel
 let zelle = null;
 let schichten = [];
-let kugelZu = null;
-let kugelAuf = null;
+// Hüllkugeln bei 21 Öffnungsgraden (0, 0,05 … 1): Die Schichten fahren gestaffelt, deshalb reicht
+// ein Überblenden zwischen „zu“ und „offen“ nicht; dazwischen wird linear gemischt.
+const RAHMEN_SCHRITTE = 20;
+let kugeln = [];
 
 function wendeAn(p) {
   for (const s of schichten) {
@@ -59,7 +61,11 @@ function wendeAn(p) {
 function kugelBei(p) {
   wendeAn(p);
   zelle.updateMatrixWorld(true);
-  return new THREE.Box3().setFromObject(zelle).getBoundingSphere(new THREE.Sphere());
+  // Radius = größte halbe Ausdehnung, nicht die halbe Raumdiagonale: Die runde, flache Zelle erscheint
+  // aus jeder Richtung höchstens so breit wie ihr Durchmesser; die Diagonale ließe sie zu klein wirken.
+  const box = new THREE.Box3().setFromObject(zelle);
+  const masse = box.getSize(new THREE.Vector3());
+  return new THREE.Sphere(box.getCenter(new THREE.Vector3()), Math.max(masse.x, masse.y, masse.z) / 2);
 }
 
 // Setzt ein Modell in die Szene und misst Ruhepunkte sowie die Rahmen für Zelle und Stapel.
@@ -73,8 +79,7 @@ function setzeZelle(neu) {
     const ruhe = new THREE.Box3().setFromObject(gruppe).getCenter(new THREE.Vector3()).toArray();
     return { ...s, gruppe, ruhe, basis: gruppe.position.clone() };
   });
-  kugelZu = kugelBei(0);
-  kugelAuf = kugelBei(1);
+  kugeln = Array.from({ length: RAHMEN_SCHRITTE + 1 }, (_, i) => kugelBei(i / RAHMEN_SCHRITTE));
   wendeAn(feder.value);
 }
 
@@ -83,11 +88,15 @@ function setzeZelle(neu) {
 let freiAnteil = 1;
 
 function rahmen(p) {
-  const t = smoothstep(0, 1, p);
+  const x = Math.min(Math.max(p, 0), 1) * RAHMEN_SCHRITTE;
+  const i = Math.min(Math.floor(x), RAHMEN_SCHRITTE - 1);
+  const t = x - i;
+  const a = kugeln[i];
+  const b = kugeln[i + 1];
   const fovFrei = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * freiAnteil));
   return {
-    ziel: kugelZu.center.clone().lerp(kugelAuf.center, t),
-    entfernung: passendeEntfernung(mische(kugelZu.radius, kugelAuf.radius, t), fovFrei, camera.aspect / freiAnteil),
+    ziel: a.center.clone().lerp(b.center, t),
+    entfernung: passendeEntfernung(mische(a.radius, b.radius, t), fovFrei, camera.aspect / freiAnteil),
   };
 }
 let letzterRahmen = null;

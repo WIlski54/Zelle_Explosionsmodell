@@ -1029,3 +1029,15 @@ und in `src/styles.css` anhängen:
 - [ ] **Step 4:** iPad-Format (`resize_window` tablet), „Stapel“, Screenshot; danach `preset: "desktop"`.
 - [ ] **Step 5:** Fachlicher Abgleich mit dem Steckbrief (Kern ≈ 7,5 µm, raues ER schließt an Kernhülle an, glattes ER als Röhren, Golgi kernnah mit cis innen, Zentriolen rechtwinklig, Peroxisomen ohne Kern). Abweichungen beheben oder unten notieren.
 - [ ] **Step 6:** Commit und Push – „Blender-Modell im Browser geprüft“
+
+---
+
+## Abweichungen bei der Umsetzung
+
+- **Bauaufruf:** `npm run model:build` ruft `node model/bauen.mjs` auf statt Blender direkt im npm-Skript. cmd.exe zerlegte den Blender-Pfad mit Leerzeichen („C:/Program“ nicht gefunden). `bauen.mjs` startet Blender mit `spawnSync` und danach `optimize.mjs`; ein anderer Blender-Pfad geht über die Umgebungsvariable `BLENDER`.
+- **Blender 5.1:** `Material.use_nodes` ist veraltet (Warnung), Materialien haben immer einen Knotenbaum. Die Zeile ist entfernt.
+- **Kamerarahmen:** Mit dem echten Modell wirkte die geschlossene Zelle zu klein. Grund: Die Hüllkugel aus der Box-Diagonale ist bei der flachen, runden Zelle viel größer als ihr sichtbarer Durchmesser. Als Radius gilt jetzt die größte halbe Ausdehnung der Box.
+- **Zwischenstände:** Bei „Halb offen“ ragte die oberste Schicht über den Bildrand, weil die gestaffelt fahrenden Schichten zwischendurch höher stehen, als das Überblenden zwischen „zu“ und „offen“ annimmt. Die Kamera nutzt jetzt 21 vorab gemessene Hüllkugeln (p = 0; 0,05 … 1) und mischt linear dazwischen.
+- **Untertitel:** „Platzhalterformen“ → „Modellstudie“.
+- **Ergebnis:** 168 000 Dreiecke, GLB 3,2 MB roh → 1,0 MB komprimiert; 30 Mitochondrien, 16 Lysosomen, 14 Peroxisomen, 11 Endosomen. Im Browser keine Fehler; einziger Hinweis „Aus dem Platzhalter ergänzt: zytoskelett“ (gewollt bis Plan 3).
+- **Für Plan 3 notiert:** Das Platzhalter-Zytoskelett (gerade Stäbe) ragt über die Membran hinaus; es wird ohnehin ersetzt.
