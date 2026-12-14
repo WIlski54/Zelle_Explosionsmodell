@@ -234,6 +234,74 @@ BAU['membran_unten'] = lambda e: membran('membran_unten', False, e)
 # ==== WEITERE SCHICHTEN (Tasks 5 bis 8 fügen hier ein) ====
 
 
+# ---------------------------------------------------------------- Zellkern
+def im_schnitt(lon, lat):
+    """Ausschnitt oben vorn, zur Startkamera hin (Blick von -y, leicht +x, von oben)."""
+    return lat > 0.05 and -2.0 < lon < -0.45
+
+
+@schicht('kern')
+def zellkern(eltern):
+    # Kernhülle aus zwei Membranen; Abstand (perinukleärer Raum) etwa 3x vergrößert.
+    for name, s in (('kern_huelle_aussen', 1.0), ('kern_huelle_innen', 0.965)):
+        bm = bmesh.new()
+        flaeche(bm, lambda u, v, s=s: ellipsoid(KERN, KERN_R, u * 2 * PI - PI, -PI / 2 + v * PI, s), 96, 48,
+                ring=True, behalte=lambda u, v: not im_schnitt(u * 2 * PI - PI, -PI / 2 + v * PI))
+        verdicken(bm, 0.045)
+        neues_objekt(name, bm, stoff('Kernhülle', 0x9b5cff, leuchten=0.3), eltern)
+
+    # Kernporenkomplexe: Ringe zwischen den Membranen (2-3x vergrößert, 110 statt Tausender).
+    bm = bmesh.new()
+    gesetzt = []
+    while len(gesetzt) < 110:
+        lon, lat = random.uniform(-PI, PI), math.asin(random.uniform(-1, 1))
+        if im_schnitt(lon, lat) or abs(lat) > 1.35:
+            continue
+        p = ellipsoid(KERN, KERN_R, lon, lat, 0.982)
+        if any((p - q).length < 0.55 for q in gesetzt):
+            continue
+        gesetzt.append(p)
+        torus(bm, p, normale(KERN, KERN_R, p), 0.13, 0.045)
+    neues_objekt('kernporen', bm, stoff('Kernporenkomplexe', 0xf0d9ff, leuchten=0.5), eltern)
+
+    # Euchromatin: lockere Fäden im Inneren.
+    linien = []
+    for _ in range(24):
+        p = ellipsoid(KERN, KERN_R, random.uniform(-PI, PI), random.uniform(-0.9, 0.9), random.uniform(0.2, 0.75))
+        richtung = Vector((random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(-0.4, 0.4))).normalized()
+        punkte = [p.copy()]
+        for _ in range(12):
+            richtung = (richtung + Vector((random.uniform(-0.7, 0.7), random.uniform(-0.7, 0.7),
+                                           random.uniform(-0.3, 0.3)))).normalized()
+            q = p + richtung * 0.45
+            rel = Vector(((q.x - KERN.x) / KERN_R.x, (q.y - KERN.y) / KERN_R.y, (q.z - KERN.z) / KERN_R.z))
+            if rel.length > 0.82:
+                richtung = (KERN - p).normalized()
+                q = p + richtung * 0.45
+            p = q
+            punkte.append(p.copy())
+        linien.append(punkte)
+    rohre('euchromatin', linien, 0.05, stoff('Euchromatin', 0xd2b6ff, leuchten=0.35), eltern)
+
+    # Heterochromatin: dichte, flache Bereiche innen an der Kernhülle.
+    bm = bmesh.new()
+    for _ in range(34):
+        lon, lat = random.uniform(-PI, PI), math.asin(random.uniform(-0.95, 0.95))
+        p = ellipsoid(KERN, KERN_R, lon, lat, 0.87)
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=random.uniform(0.25, 0.4),
+                                   matrix=ausrichtung(p, normale(KERN, KERN_R, p), (1, 1, 0.45)))
+    neues_objekt('heterochromatin', bm, stoff('Heterochromatin', 0x6b3fa0, leuchten=0.2), eltern)
+
+    # Nukleolus: ohne Membran, körnig; durch den Ausschnitt sichtbar.
+    bm = bmesh.new()
+    mitte = KERN + Vector((0.9, -1.2, 0.3))
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0, matrix=Matrix.Translation(mitte))
+    for v in bm.verts:
+        d = v.co - mitte
+        v.co = mitte + d * (1 + 0.12 * noise.noise(d * 3.5))
+    neues_objekt('nukleolus', bm, stoff('Nukleolus', 0x5b2d8f, leuchten=0.25, rauheit=0.8), eltern)
+
+
 # ==== HAUPTTEIL ====
 wurzel = bpy.data.objects.new('zelle', None)
 bpy.context.scene.collection.objects.link(wurzel)
