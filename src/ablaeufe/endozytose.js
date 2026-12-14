@@ -62,7 +62,7 @@ export class Endozytose {
     const form = (g) => { this.formen.push(g); return g; };
     this.gitterStoff = new THREE.LineBasicMaterial({ color: 0xbfe6ff, transparent: true, depthWrite: false });
     this.gitter = new THREE.LineSegments(form(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(0.14, 1))), this.gitterStoff);
-    this.vesikelStoff = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, emissive: 0x6f9fd0, emissiveIntensity: 0.6, roughness: 0.4 });
+    this.vesikelStoff = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, emissive: 0x8fc4ff, emissiveIntensity: 1.6, roughness: 0.4 });
     this.vesikel = new THREE.Mesh(form(new THREE.SphereGeometry(0.11, 14, 10)), this.vesikelStoff);
     const endoVorlage = zelle.getObjectByName('endosomen')?.material;
     this.spaetStoff = endoVorlage ? endoVorlage.clone() : new THREE.MeshStandardMaterial({ color: 0x3fb6a8 });

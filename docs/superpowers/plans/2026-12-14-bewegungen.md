@@ -766,8 +766,8 @@ export class Sekretion {
     this.gruppe.name = 'ablauf_sekretion';
     const vorlage = zelle.getObjectByName('golgi_vesikel')?.material;
     this.stoff = vorlage ? vorlage.clone() : new THREE.MeshStandardMaterial({ color: 0xe0457b });
-    if (this.stoff.emissive) this.stoff.emissiveIntensity = Math.max(this.stoff.emissiveIntensity, 0.8);
-    this.vesikel = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), this.stoff);
+    if (this.stoff.emissive) this.stoff.emissiveIntensity = 1.8; // leuchtet, damit das wandernde Vesikel auffällt
+    this.vesikel = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), this.stoff);
     this.inhaltForm = new THREE.SphereGeometry(0.035, 8, 6);
     this.inhaltStoff = new THREE.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, depthWrite: false });
     this.inhalt = Array.from({ length: 6 }, (_, i) => {
@@ -895,7 +895,7 @@ export class Endozytose {
     const form = (g) => { this.formen.push(g); return g; };
     this.gitterStoff = new THREE.LineBasicMaterial({ color: 0xbfe6ff, transparent: true, depthWrite: false });
     this.gitter = new THREE.LineSegments(form(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(0.14, 1))), this.gitterStoff);
-    this.vesikelStoff = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, emissive: 0x6f9fd0, emissiveIntensity: 0.6, roughness: 0.4 });
+    this.vesikelStoff = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, emissive: 0x8fc4ff, emissiveIntensity: 1.6, roughness: 0.4 });
     this.vesikel = new THREE.Mesh(form(new THREE.SphereGeometry(0.11, 14, 10)), this.vesikelStoff);
     const endoVorlage = zelle.getObjectByName('endosomen')?.material;
     this.spaetStoff = endoVorlage ? endoVorlage.clone() : new THREE.MeshStandardMaterial({ color: 0x3fb6a8 });
@@ -1353,3 +1353,16 @@ und in `zeichneSchilder` die Zeile `const unten = h - $('.leiste').getBoundingCl
 - [ ] **Step 5:** Stapel: Abläufe laufen weiter, Vesikel zwischen den Schichten sichtbar; Namen an: Schilder enden über der Anzeige.
 - [ ] **Step 6:** Mitochondrium antippen funktioniert weiter (einzelne Meshes); Tablet 768 × 1024: Anzeige, Menü, Knöpfe ≥ 44 px; danach `preset: "desktop"`.
 - [ ] **Step 7:** Abweichungen notieren; Commit und Push – „Plan 5 im Browser geprüft“
+
+---
+
+## Abweichungen bei der Umsetzung
+
+- **teileAuf-Test:** Der Mittelpunkt eines Teils ist das Mittel seiner Ecken, bei einer UV-Kugel also nicht genau ihr Formmittelpunkt. Der Test prüft deshalb den Mittelpunkt der Hülle (Box), nicht die Position.
+- **cis-Punkt der Sekretion:** Gewählt wird auf der kernzugewandten Hälfte des Golgi-Apparats der Punkt, dem das raue ER am nächsten kommt. Im Modell sind das 2,9 µm (statt erwartet < 2,5). Das Vesikel überbrückt diesen Abstand; die Testschwelle ist 3,5.
+- **Vesikel leuchten stärker** (Sekretion: Ø 0,24 statt 0,22, Leuchtstärke 1,8; Endozytose: Leuchtstärke 1,6): Bei ganzer Zelle waren sie sonst nicht von den ruhenden Bläschen zu unterscheiden.
+- **Kernporen ohne Schritttext** in der Anzeige: Der feste Satz stand dauerhaft da und kostete Platz; er steht in der Tafel.
+- **Anzeige rechts statt unten links:** Unten links (und als Reihe über der Leiste) nahm sie im Stapel der Schilderspalte und dem Modell zu viel Höhe; die Schilder rutschten in den Kopf. Jetzt: Zoomknöpfe nebeneinander rechts unter dem Kopf, darunter die Anzeige (Zeilen ≥ 44 px), bei offener Erklärtafel ausgeblendet. Die Tafel beginnt unter den Zoomknöpfen und reicht bis 16 px an den rechten Rand. `legeAus()` bündelt die Lage von Maßstab, Hinweis, Zoomknöpfen, Anzeige und Tafel.
+- **Bildverschiebung bei offener Tafel** erst ab 50 % freier Breite links (vorher 45 %), weil die Tafel jetzt weiter rechts sitzt; im Hochformat bleibt das Bild stehen.
+- **Browsertest-Hilfe** `window.__zelle.bildpunkt(v)` (Bildschirmpunkt eines Punktes im Zellraum).
+- Geprüft im Browser (Desktop 1024 × 768 und Tablet 768 × 1024): Abläufe laufen, Schritttexte wechseln; Menü wählt einzelne Abläufe ab; „Bewegung“ aus räumt alles weg; Eintrag öffnet die Ablauf-Tafel ohne Hervorhebung; Stapel mit Namen ohne Überschneidung; Mitochondrien weiter antippbar; Knöpfe 44 px; keine Konsolenfehler außer der Vite-Neuladeverbindung. Der eingebaute Browser zeichnet bei verdecktem Fenster keine Bilder; die Bewegung wurde deshalb über `__zelle.bewegung` gezielt vorgespult und in Standbildern geprüft, nicht als flüssige Animation. Auf einem echten Gerät noch nicht angesehen.

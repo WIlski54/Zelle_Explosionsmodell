@@ -55,8 +55,8 @@ export class Sekretion {
     this.gruppe.name = 'ablauf_sekretion';
     const vorlage = zelle.getObjectByName('golgi_vesikel')?.material;
     this.stoff = vorlage ? vorlage.clone() : new THREE.MeshStandardMaterial({ color: 0xe0457b });
-    if (this.stoff.emissive) this.stoff.emissiveIntensity = Math.max(this.stoff.emissiveIntensity, 0.8);
-    this.vesikel = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), this.stoff);
+    if (this.stoff.emissive) this.stoff.emissiveIntensity = 1.8; // leuchtet, damit das wandernde Vesikel auffällt
+    this.vesikel = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), this.stoff);
     this.inhaltForm = new THREE.SphereGeometry(0.035, 8, 6);
     this.inhaltStoff = new THREE.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, depthWrite: false });
     this.inhalt = Array.from({ length: 6 }, (_, i) => {

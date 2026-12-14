@@ -368,6 +368,7 @@ function zeigeAblaeufe() {
     li.append(knopf);
     return li;
   }));
+  legeAus();
 }
 
 const massstabEl = $('#massstab');
@@ -382,7 +383,6 @@ function zeigeMassstab() {
 }
 
 // Schmale Bildschirme: Maßstab über der Bedienleiste; die Schilder bleiben darüber.
-let massstabUnten = 0;
 
 function zeichneSchilder(p) {
   const w = viewport.clientWidth;
@@ -402,8 +402,8 @@ function zeichneSchilder(p) {
   }
   for (const e of extraSchilder) setze(e.id, e.mitte.clone().applyMatrix4(e.objekt.matrixWorld), e.ordnung);
   const oben = $('.kopf').getBoundingClientRect().bottom;
-  const anzeigeOben = anzeigeEl.childElementCount ? anzeigeEl.getBoundingClientRect().top : Infinity;
-  const unten = h - Math.min($('.leiste').getBoundingClientRect().top - massstabUnten, anzeigeOben - 8);
+  // Die Schilderspalte endet über der Bedienleiste und (auf schmalen Bildschirmen) über dem Maßstab.
+  const unten = h - Math.min($('.leiste').getBoundingClientRect().top, massstabEl.getBoundingClientRect().top);
   schilder.zeichne(anker, deckkraft, w, h, { oben, unten });
 }
 
@@ -413,6 +413,28 @@ function zeigeStand(p) {
   for (const k of knoepfe) k.setAttribute('aria-pressed', String(Math.abs(Number(k.dataset.wert) - feder.target) < 0.02));
   $('#hinweis-explosion').style.opacity = String(smoothstep(0.15, 0.4, p));
   viewport.dataset.oeffnung = p.toFixed(3);
+}
+
+// Bedienelemente am Rand: links unten auf schmalen Bildschirmen der Maßstab über der Leiste; rechts unten der Hinweis
+// (über der Leiste, wenn sie bis unter ihn reicht); rechts oben die Zoomknöpfe unter dem Kopf, darunter die
+// Ablaufanzeige (bei offener Erklärtafel ausgeblendet). Die Erklärtafel endet über dem Hinweis.
+// Wird bei Größenänderung, Auswahl und jeder Änderung der Ablaufanzeige aufgerufen.
+function legeAus() {
+  const vp = viewport.getBoundingClientRect();
+  const w = viewport.clientWidth;
+  const kopfUnten = $('.kopf').getBoundingClientRect().bottom - vp.top;
+  const leiste = $('.leiste').getBoundingClientRect();
+  massstabEl.style.bottom = w < 1000 ? `${vp.bottom - leiste.top + 8}px` : '';
+  const hinweis = $('#hinweis');
+  hinweis.style.bottom = leiste.right - vp.left > w - 16 - hinweis.offsetWidth - 8 ? `${vp.bottom - leiste.top + 8}px` : '';
+  const zoomEl = $('.zoom');
+  zoomEl.style.top = `${kopfUnten + 12}px`;
+  anzeigeEl.style.top = `${zoomEl.getBoundingClientRect().bottom - vp.top + 12}px`;
+  anzeigeEl.hidden = Boolean(tafel.teil);
+  const tafelEl = $('#tafel');
+  const tafelOben = zoomEl.getBoundingClientRect().bottom - vp.top + 10; // unter den Zoomknöpfen
+  tafelEl.style.top = `${tafelOben}px`;
+  tafelEl.style.maxHeight = `${Math.max(160, hinweis.getBoundingClientRect().top - vp.top - tafelOben - 12)}px`;
 }
 
 function groesse() {
@@ -425,26 +447,14 @@ function groesse() {
   // Bildmitte in die Mitte des freien Bereichs zwischen Kopf und Bedienleiste schieben.
   const oben = $('.kopf').getBoundingClientRect().bottom;
   const unten = h - $('.leiste').getBoundingClientRect().top;
-  const eng = w < 1000;
-  massstabEl.style.bottom = eng ? `${unten + 8}px` : '';
-  massstabUnten = eng ? massstabEl.offsetHeight + 8 : 0;
-  const vp = viewport.getBoundingClientRect();
-  anzeigeEl.style.bottom = `${vp.bottom - massstabEl.getBoundingClientRect().top + 8}px`;
-  // Hinweis rechts unten; reicht die Bedienleiste bis darunter, rückt er über sie.
-  const hinweis = $('#hinweis');
-  const leisteRechts = $('.leiste').getBoundingClientRect().right - viewport.getBoundingClientRect().left;
-  hinweis.style.bottom = leisteRechts > w - 16 - hinweis.offsetWidth - 8 ? `${unten + 8}px` : '';
-  // Erklärtafel zwischen Kopf und Hinweis.
+  legeAus();
   const tafelEl = $('#tafel');
-  const tafelOben = oben + 10;
-  tafelEl.style.top = `${tafelOben}px`;
-  tafelEl.style.maxHeight = `${Math.max(160, hinweis.getBoundingClientRect().top - viewport.getBoundingClientRect().top - tafelOben - 12)}px`;
   freiAnteil = Math.max(0.3, (h - oben - unten) / h);
   ansicht.y = (unten - oben) / 2;
   // Bei offener Erklärtafel rückt das Bild in die Mitte der freien linken Fläche, wenn diese breit genug ist
   // (Querformat). Im Hochformat bliebe links zu wenig Platz: Dort bleibt das Bild stehen.
   const tafelLinks = tafelEl.getBoundingClientRect().left - viewport.getBoundingClientRect().left;
-  ansicht.zielX = tafel.teil && tafelLinks >= w * 0.45 ? (w - tafelLinks) / 2 : 0;
+  ansicht.zielX = tafel.teil && tafelLinks >= w * 0.5 ? (w - tafelLinks) / 2 : 0;
   setzeAnsicht();
 }
 
@@ -519,4 +529,6 @@ ladeZelle(`${import.meta.env.BASE_URL}models/zelle.glb`)
   });
 
 // Für Browsertests: Öffnung setzen und lesen.
-window.__zelle = { setzeOeffnung, get oeffnung() { return feder.value; }, waehle, waehleAb, get auswahl() { return tafel.teil; }, get bewegung() { return bewegung; } };
+window.__zelle = { setzeOeffnung, get oeffnung() { return feder.value; }, waehle, waehleAb, get auswahl() { return tafel.teil; }, get bewegung() { return bewegung; },
+  // Bildschirmpunkt (CSS-Pixel) eines Punktes im Raum der Zelle, für Browsertests.
+  bildpunkt(v) { const p = new THREE.Vector3(...v).project(camera); return [((p.x + 1) / 2) * viewport.clientWidth, ((1 - p.y) / 2) * viewport.clientHeight]; } };

@@ -54,7 +54,7 @@ export class Kernporen {
     this.teilchen = [];
   }
 
-  get schritt() { return 'mRNA und Ribosomen-Untereinheiten hinaus, Proteine hinein'; }
+  get schritt() { return null; }
 
   #waehleArt() {
     let x = this.r();
