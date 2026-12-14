@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="description" content="Interaktives 3D-Explosionsmodell einer tierischen Zelle für die Oberstufe." />
+    <title>Tierische Zelle – Explosionsmodell</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="app">
+      <div id="viewport" aria-label="Drehbares 3D-Modell einer tierischen Zelle"></div>
+      <div id="schilder" class="schilder" aria-hidden="true"></div>
+      <header class="kopf">
+        <div>
+          <span class="zeile">ZELLBIOLOGIE · EF/Q1</span>
+          <h1>Tierische Zelle</h1>
+          <p>Explosionsmodell · Platzhalterformen</p>
+        </div>
+        <nav aria-label="Ansicht">
+          <button id="namen" class="knopf" aria-pressed="false">Namen</button>
+          <button id="zuruecksetzen" class="knopf">Ansicht zurücksetzen</button>
+        </nav>
+      </header>
+      <section class="leiste" aria-label="Öffnung der Zelle steuern">
+        <div class="leiste-oben"><span class="zeile">ÖFFNUNG</span><output id="oeffnung-wert" for="oeffnung">0 %</output></div>
+        <label class="sr-only" for="oeffnung">Öffnung der Zelle</label>
+        <input id="oeffnung" type="range" min="0" max="1000" value="0" step="1" />
+        <div class="leiste-unten">
+          <div class="voreinstellungen">
+            <button data-wert="0" aria-pressed="true">Zelle</button>
+            <button data-wert="0.5" aria-pressed="false">Halb offen</button>
+            <button data-wert="1" aria-pressed="false">Stapel</button>
+          </div>
+          <button id="abspielen" class="knopf">Abspielen</button>
+        </div>
+      </section>
+      <div class="zoom" aria-label="Vergrößerung">
+        <button id="zoom-rein" aria-label="Vergrößern">+</button>
+        <button id="zoom-raus" aria-label="Verkleinern">−</button>
+      </div>
+      <p class="hinweis">Farben sind künstlich – lebende Zellen sind fast farblos.</p>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

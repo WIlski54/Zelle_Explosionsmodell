@@ -1,0 +1,211 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import './styles.css';
+import { ProgressSpring, smoothstep } from './motion.js';
+import { SCHICHTEN } from './teile.js';
+import { versatzBei } from './stapel.js';
+import { passendeEntfernung, mische } from './kamera.js';
+import { baueZelle } from './platzhalter.js';
+import { Schilder, schildDeckkraft } from './schilder.js';
+import { bindeEingabe } from './eingabe.js';
+
+const $ = (s) => document.querySelector(s);
+const viewport = $('#viewport');
+const regler = $('#oeffnung');
+const ausgabe = $('#oeffnung-wert');
+const knoepfe = [...document.querySelectorAll('.voreinstellungen button')];
+const feder = new ProgressSpring(14);
+const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+const BLICK = new THREE.Vector3(0.35, 0.55, 1).normalize();
+
+// ---------------------------------------------------------------- Szene
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060a);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+viewport.append(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x9fc4ff, 0x120a1c, 1.1));
+const licht = new THREE.DirectionalLight(0xffffff, 2.2);
+licht.position.set(8, 20, 12);
+const gegenlicht = new THREE.DirectionalLight(0x7a5cff, 1.2);
+gegenlicht.position.set(-12, -6, -10);
+scene.add(licht, gegenlicht);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableZoom = false;
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+// ---------------------------------------------------------------- Zelle und Stapel
+const zelle = baueZelle();
+scene.add(zelle);
+zelle.updateMatrixWorld(true);
+const schichten = SCHICHTEN.map((s) => {
+  const gruppe = zelle.getObjectByName(s.id);
+  const ruhe = new THREE.Box3().setFromObject(gruppe).getCenter(new THREE.Vector3()).toArray();
+  return { ...s, gruppe, ruhe, basis: gruppe.position.clone() };
+});
+
+function wendeAn(p) {
+  for (const s of schichten) {
+    const [x, y, z] = versatzBei(s.ruhe, s.ordnung, p);
+    s.gruppe.position.set(s.basis.x + x, s.basis.y + y, s.basis.z + z);
+  }
+}
+
+function kugelBei(p) {
+  wendeAn(p);
+  zelle.updateMatrixWorld(true);
+  return new THREE.Box3().setFromObject(zelle).getBoundingSphere(new THREE.Sphere());
+}
+const kugelZu = kugelBei(0);
+const kugelAuf = kugelBei(1);
+wendeAn(0);
+
+// ---------------------------------------------------------------- Kamera folgt dem Öffnungsgrad
+function rahmen(p) {
+  const t = smoothstep(0, 1, p);
+  return {
+    ziel: kugelZu.center.clone().lerp(kugelAuf.center, t),
+    entfernung: passendeEntfernung(mische(kugelZu.radius, kugelAuf.radius, t), camera.fov, camera.aspect),
+  };
+}
+let letzterRahmen = null;
+
+function startAnsicht() {
+  letzterRahmen = rahmen(feder.value);
+  controls.target.copy(letzterRahmen.ziel);
+  camera.position.copy(letzterRahmen.ziel).addScaledVector(BLICK, letzterRahmen.entfernung);
+  controls.update();
+}
+
+// Überträgt die Änderung des Rahmens seit dem letzten Bild; eigene Drehung, Verschiebung und Zoom bleiben.
+function folgeRahmen(p) {
+  const r = rahmen(p);
+  const blick = camera.position.clone().sub(controls.target).multiplyScalar(r.entfernung / letzterRahmen.entfernung);
+  controls.target.add(r.ziel.clone().sub(letzterRahmen.ziel));
+  camera.position.copy(controls.target).add(blick);
+  letzterRahmen = r;
+}
+
+function zoome(faktor, punkt = null) {
+  const blick = camera.position.clone().sub(controls.target);
+  const jetzt = blick.length();
+  const neu = THREE.MathUtils.clamp(jetzt * faktor, letzterRahmen.entfernung * 0.1, letzterRahmen.entfernung * 2.5);
+  if (punkt) {
+    // Zoom um den Punkt unter Maus oder Fingermitte.
+    const rect = viewport.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((punkt.x - rect.left) / rect.width) * 2 - 1, 1 - ((punkt.y - rect.top) / rect.height) * 2);
+    const strahl = new THREE.Raycaster();
+    strahl.setFromCamera(ndc, camera);
+    const ebene = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), controls.target);
+    const anker = strahl.ray.intersectPlane(ebene, new THREE.Vector3());
+    if (anker) controls.target.add(anker.sub(controls.target).multiplyScalar(1 - neu / jetzt));
+  }
+  blick.setLength(neu);
+  camera.position.copy(controls.target).add(blick);
+  controls.update();
+}
+
+// ---------------------------------------------------------------- Bedienung
+let auto = false;
+let autoRichtung = 1;
+let reglerZiehen = false;
+
+function setzeOeffnung(wert) { feder.setTarget(wert); }
+function stoppeAuto() { auto = false; $('#abspielen').textContent = 'Abspielen'; }
+function starteAuto() {
+  autoRichtung = feder.target >= 0.5 ? -1 : 1;
+  auto = true;
+  $('#abspielen').textContent = 'Anhalten';
+}
+
+const verarbeiteTouch = bindeEingabe(viewport, controls, {
+  oeffne: (delta) => setzeOeffnung(feder.target + delta),
+  zoome,
+  beimStart: stoppeAuto,
+});
+
+regler.addEventListener('pointerdown', () => { reglerZiehen = true; });
+window.addEventListener('pointerup', () => { reglerZiehen = false; });
+regler.addEventListener('input', () => { stoppeAuto(); setzeOeffnung(regler.value / 1000); });
+for (const k of knoepfe) k.addEventListener('click', () => { stoppeAuto(); setzeOeffnung(Number(k.dataset.wert)); });
+$('#abspielen').addEventListener('click', () => (auto ? stoppeAuto() : starteAuto()));
+$('#zoom-rein').addEventListener('click', () => zoome(0.8));
+$('#zoom-raus').addEventListener('click', () => zoome(1.25));
+$('#zuruecksetzen').addEventListener('click', () => { stoppeAuto(); feder.reset(0); wendeAn(0); startAnsicht(); });
+
+let namenAn = false;
+const schilder = new Schilder($('#schilder'));
+schilder.setze(SCHICHTEN.map((s) => ({ id: s.id, text: s.name })));
+$('#namen').addEventListener('click', (e) => {
+  namenAn = !namenAn;
+  e.currentTarget.setAttribute('aria-pressed', String(namenAn));
+});
+
+function zeichneSchilder(p) {
+  const w = viewport.clientWidth;
+  const h = viewport.clientHeight;
+  const anker = new Map();
+  const deckkraft = new Map();
+  for (const s of schichten) {
+    const [x, y, z] = versatzBei(s.ruhe, s.ordnung, p);
+    const v = new THREE.Vector3(s.ruhe[0] + x, s.ruhe[1] + y, s.ruhe[2] + z).project(camera);
+    anker.set(s.id, v.z < 1 ? { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h } : null);
+    deckkraft.set(s.id, namenAn ? schildDeckkraft(s.ordnung, p) : 0);
+  }
+  const oben = $('.kopf').getBoundingClientRect().bottom;
+  const unten = h - $('.leiste').getBoundingClientRect().top;
+  schilder.zeichne(anker, deckkraft, w, h, { oben, unten });
+}
+
+function zeigeStand(p) {
+  if (!reglerZiehen) regler.value = String(Math.round(feder.target * 1000));
+  ausgabe.textContent = `${Math.round(p * 100)} %`;
+  for (const k of knoepfe) k.setAttribute('aria-pressed', String(Math.abs(Number(k.dataset.wert) - feder.target) < 0.02));
+  viewport.dataset.oeffnung = p.toFixed(3);
+}
+
+function groesse() {
+  const w = viewport.clientWidth;
+  const h = viewport.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', groesse);
+
+// ---------------------------------------------------------------- Schleife
+let letzteZeit = 0;
+function bild(zeit) {
+  requestAnimationFrame(bild);
+  // Die Feder ist exakt integriert: Die Zeit wird nicht gekappt, sonst bremst ein ruckelnder Browser das Abspielen.
+  const dt = letzteZeit ? Math.max(0, (zeit - letzteZeit) / 1000) : 1 / 60;
+  letzteZeit = zeit;
+  if (document.hidden) return;
+  if (auto) {
+    feder.setTarget(feder.target + (autoRichtung * dt) / 10);
+    if ((autoRichtung > 0 && feder.target === 1) || (autoRichtung < 0 && feder.target === 0)) stoppeAuto();
+  }
+  verarbeiteTouch();
+  const p = feder.step(ruhig.matches ? dt * 2 : dt);
+  wendeAn(p);
+  folgeRahmen(p);
+  controls.update();
+  renderer.render(scene, camera);
+  zeichneSchilder(p);
+  zeigeStand(p);
+}
+
+groesse();
+startAnsicht();
+requestAnimationFrame(bild);
+
+// Für Browsertests: Öffnung setzen und lesen.
+window.__zelle = { setzeOeffnung, get oeffnung() { return feder.value; } };
