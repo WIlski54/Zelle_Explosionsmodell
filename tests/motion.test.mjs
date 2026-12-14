@@ -6,7 +6,7 @@ test('clamp01 und smoothstep begrenzen auf 0 bis 1', () => {
   assert.equal(clamp01(-2), 0);
   assert.equal(clamp01(3), 1);
   assert.equal(smoothstep(0.2, 0.6, 0.1), 0);
-  assert.equal(smoothstep(0.2, 0.6, 0.4), 0.5);
+  assert.ok(Math.abs(smoothstep(0.2, 0.6, 0.4) - 0.5) < 1e-12);
   assert.equal(smoothstep(0.2, 0.6, 0.9), 1);
 });
 
