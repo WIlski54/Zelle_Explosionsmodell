@@ -64,3 +64,6 @@ button { font: inherit; color: inherit; }
 }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.laden { position: absolute; inset: 0; display: grid; place-items: center; color: var(--leise); font-size: 18px; pointer-events: none; }
+.laden[hidden] { display: none; }

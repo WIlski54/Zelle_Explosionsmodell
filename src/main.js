@@ -6,6 +6,7 @@ import { SCHICHTEN } from './teile.js';
 import { versatzBei } from './stapel.js';
 import { passendeEntfernung, mische } from './kamera.js';
 import { baueZelle } from './platzhalter.js';
+import { ladeZelle } from './laden.js';
 import { Schilder, schildDeckkraft } from './schilder.js';
 import { bindeEingabe } from './eingabe.js';
 
@@ -43,14 +44,10 @@ controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIG
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
 // ---------------------------------------------------------------- Zelle und Stapel
-const zelle = baueZelle();
-scene.add(zelle);
-zelle.updateMatrixWorld(true);
-const schichten = SCHICHTEN.map((s) => {
-  const gruppe = zelle.getObjectByName(s.id);
-  const ruhe = new THREE.Box3().setFromObject(gruppe).getCenter(new THREE.Vector3()).toArray();
-  return { ...s, gruppe, ruhe, basis: gruppe.position.clone() };
-});
+let zelle = null;
+let schichten = [];
+let kugelZu = null;
+let kugelAuf = null;
 
 function wendeAn(p) {
   for (const s of schichten) {
@@ -64,9 +61,22 @@ function kugelBei(p) {
   zelle.updateMatrixWorld(true);
   return new THREE.Box3().setFromObject(zelle).getBoundingSphere(new THREE.Sphere());
 }
-const kugelZu = kugelBei(0);
-const kugelAuf = kugelBei(1);
-wendeAn(0);
+
+// Setzt ein Modell in die Szene und misst Ruhepunkte sowie die Rahmen für Zelle und Stapel.
+function setzeZelle(neu) {
+  if (zelle) scene.remove(zelle);
+  zelle = neu;
+  scene.add(zelle);
+  zelle.updateMatrixWorld(true);
+  schichten = SCHICHTEN.map((s) => {
+    const gruppe = zelle.getObjectByName(s.id);
+    const ruhe = new THREE.Box3().setFromObject(gruppe).getCenter(new THREE.Vector3()).toArray();
+    return { ...s, gruppe, ruhe, basis: gruppe.position.clone() };
+  });
+  kugelZu = kugelBei(0);
+  kugelAuf = kugelBei(1);
+  wendeAn(feder.value);
+}
 
 // ---------------------------------------------------------------- Kamera folgt dem Öffnungsgrad
 // Anteil der Bildhöhe zwischen Kopf und Bedienleiste; dort soll das Modell Platz finden (siehe groesse()).
@@ -143,7 +153,7 @@ for (const k of knoepfe) k.addEventListener('click', () => { stoppeAuto(); setze
 $('#abspielen').addEventListener('click', () => (auto ? stoppeAuto() : starteAuto()));
 $('#zoom-rein').addEventListener('click', () => zoome(0.8));
 $('#zoom-raus').addEventListener('click', () => zoome(1.25));
-$('#zuruecksetzen').addEventListener('click', () => { stoppeAuto(); feder.reset(0); wendeAn(0); startAnsicht(); });
+$('#zuruecksetzen').addEventListener('click', () => { if (!zelle) return; stoppeAuto(); feder.reset(0); wendeAn(0); startAnsicht(); });
 
 let namenAn = false;
 const schilder = new Schilder($('#schilder'));
@@ -214,9 +224,23 @@ function bild(zeit) {
   zeigeStand(p);
 }
 
-groesse();
-startAnsicht();
-requestAnimationFrame(bild);
+// Modell laden; schlägt das fehl, zeigt der Viewer die Platzhalter-Zelle.
+ladeZelle(`${import.meta.env.BASE_URL}models/zelle.glb`)
+  .then(({ zelle: geladen, ersetzt }) => {
+    if (ersetzt.length) console.info('Aus dem Platzhalter ergänzt:', ersetzt.join(', '));
+    return geladen;
+  })
+  .catch((fehler) => {
+    console.warn('Modell nicht geladen, zeige Platzhalter:', fehler);
+    return baueZelle();
+  })
+  .then((neu) => {
+    setzeZelle(neu);
+    groesse();
+    startAnsicht();
+    $('#laden').hidden = true;
+    requestAnimationFrame(bild);
+  });
 
 // Für Browsertests: Öffnung setzen und lesen.
 window.__zelle = { setzeOeffnung, get oeffnung() { return feder.value; } };
