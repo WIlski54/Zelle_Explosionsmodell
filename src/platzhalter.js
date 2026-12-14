@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { SCHICHTEN } from './teile.js';
+import { baueZytoskelett } from './zytoskelett.js';
+import { zufall } from './zufall.js';
+
+export { zufall };
 
 // Platzhalter-Zelle aus Grundformen. 1 Einheit = 1 µm. Abgeflachte Zelle: 20 µm breit, 8 µm hoch.
 // Gruppennamen = Schicht-IDs aus teile.js; Plan 2 ersetzt die Formen durch das Blender-Modell.
@@ -17,9 +21,6 @@ const KERN = [-2, 0, -0.5];
 const ZENTROSOM = [2.6, 0.4, 1.4];
 const GOLGI = [4.2, 0, -1.8];
 
-import { zufall } from './zufall.js';
-export { zufall };
-
 function stoff(farbe, deckkraft = 1) {
   const durchsichtig = deckkraft < 1;
   return new THREE.MeshStandardMaterial({
@@ -35,15 +36,6 @@ function mesh(geometrie, material, lage = [0, 0, 0]) {
   return m;
 }
 
-// Zylinder von Punkt a nach Punkt b (für Filamente).
-function stab(von, nach, radius, material) {
-  const a = new THREE.Vector3(...von), b = new THREE.Vector3(...nach);
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, a.distanceTo(b), 6), material);
-  m.position.copy(a).add(b).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-  return m;
-}
-
 // Halbe abgeflachte Kugel als Membranschale.
 function schale(oben, material) {
   const geo = new THREE.SphereGeometry(ZELLE.radius, 64, 24, 0, Math.PI * 2, oben ? 0 : Math.PI / 2, Math.PI / 2);
@@ -55,14 +47,9 @@ function schale(oben, material) {
 const BAU = {
   membran_oben: () => [schale(true, stoff(FARBEN.membran_oben, 0.28))],
 
-  zytoskelett: (r) => {
-    // Mikrotubuli strahlen vom Zentrosom zur Zellperipherie.
-    const m = stoff(FARBEN.zytoskelett);
-    return Array.from({ length: 18 }, (_, i) => {
-      const w = (i / 18) * Math.PI * 2;
-      return stab(ZENTROSOM, [Math.cos(w) * 8.6, (r() - 0.5) * 3, Math.sin(w) * 8.6], 0.06, m);
-    });
-  },
+  // Das Zytoskelett entsteht immer im Viewer, auch zum geladenen Blender-Modell (dort ist die Schicht leer).
+  zytoskelett: () => baueZytoskelett(),
+
 
   kern: () => {
     const huelle = mesh(new THREE.SphereGeometry(3.5, 48, 32), stoff(FARBEN.kern), KERN);
