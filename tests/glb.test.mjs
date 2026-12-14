@@ -7,6 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { SCHICHTEN } from '../src/teile.js';
 import { STAPEL } from '../src/stapel.js';
+import { KERN, ZENTROSOM } from '../src/lage.js';
 
 const DATEI = fileURLToPath(new URL('../public/models/zelle.glb', import.meta.url));
 // Das Zytoskelett entsteht im Viewer (Plan 3); in der Datei ist es ein leerer Knoten.
@@ -64,4 +65,13 @@ test('Plasmamembran ist durchscheinend', () => {
   const m = dok.getRoot().listMaterials().find((x) => x.getName() === 'Plasmamembran');
   assert.ok(m);
   assert.equal(m.getAlphaMode(), 'BLEND');
+});
+
+test('Lage im Viewer (lage.js) passt zum Modell', () => {
+  const mitte = (name) => { const { min, max } = getBounds(knoten(name)); return min.map((v, i) => (v + max[i]) / 2); };
+  const k = mitte('kern_huelle_aussen');
+  KERN.mitte.forEach((v, i) => assert.ok(Math.abs(k[i] - v) < 0.1, `Kern Achse ${i}: ${k[i]}`));
+  // build_zelle.py: PCM-Kugel bei ZENTROSOM + (0,2; 0; −0,15) in Blender = (0,2; −0,15; 0) in three.js
+  const pcm = mitte('pcm');
+  [0.2, -0.15, 0].forEach((d, i) => assert.ok(Math.abs(pcm[i] - (ZENTROSOM[i] + d)) < 0.05, `Zentrosom Achse ${i}`));
 });
