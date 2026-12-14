@@ -866,3 +866,13 @@ window.__zelle = { setzeOeffnung, get oeffnung() { return feder.value; }, waehle
 - [ ] **Step 5:** Bedienung einklappen/ausklappen: Kamera passt den Rahmen an, Rad/Pinch öffnet weiter.
 - [ ] **Step 6:** Tablet 768 × 1024: Farb- und Explosionshinweis rechts über der Leiste, Tafel lesbar, Schließen-Knopf ≥ 44 px; danach `preset: "desktop"`.
 - [ ] **Step 7:** Abweichungen unten notieren; Commit und Push – „Plan 4 im Browser geprüft“
+
+---
+
+## Abweichungen bei der Umsetzung
+
+- **Durchtippen nur innerhalb des Stapelabstands** (schon vor der Umsetzung ergänzt): Ohne diese Regel wäre die Membran im Stapel nie antippbar gewesen, weil der Strahl immer auf die Schicht darunter durchging. `main.js` legt dafür in `wendeAn` den Versatz jeder Schicht in `userData.versatz` ab.
+- **Hinweis über der Leiste nach Überlappung statt nach Breite:** Der längere Farbhinweis aus dem Steckbrief ragte schon bei 1024 px Breite unter die Bedienleiste. `groesse()` rückt ihn jetzt über die Leiste, sobald diese bis unter den Hinweis reicht.
+- **Tafel zwischen Kopf und Hinweis:** `groesse()` setzt `top` und `max-height` der Tafel aus Kopfunterkante und Hinweisoberkante; die Tafel hält immer 72 px Abstand nach rechts, damit die Zoomknöpfe frei bleiben (die Regel für schmale Bildschirme entfällt).
+- **Bild rückt bei offener Tafel nach links (neu):** Im Querformat (freie Fläche links der Tafel ≥ 45 % der Breite) verschiebt sich das Bild weich in die Mitte der freien Fläche (`ansicht.x`, `setzeAnsicht()`). Im Hochformat bleibt es stehen, sonst würde die Zelle links abgeschnitten.
+- Geprüft im Browser: Mitochondrien, Zentrosom, Zellkern, Lysosom und (im Stapel) die obere Membran antippbar; Klick ins Leere, Esc und Ziehen verhalten sich wie geplant; Schilder „Nukleolus“ und „Raues ER“ mit Zusatzzeile; Explosionshinweis blendet ein; Bedienung ein-/ausklappbar; Tablet 768 × 1024 mit Schließen-Knopf 44 × 44 px. Keine Konsolenfehler außer der Vite-Neuladeverbindung.

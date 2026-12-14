@@ -87,8 +87,8 @@ button { font: inherit; color: inherit; }
 .schild small { display: block; font-size: 11px; color: var(--leise); }
 
 .tafel {
-  position: absolute; right: 72px; top: 110px; width: min(380px, calc(100% - 32px));
-  max-height: calc(100% - 110px - 200px); overflow: auto; padding: 14px 16px 12px;
+  position: absolute; right: 72px; top: 110px; width: min(380px, calc(100% - 84px));
+  max-height: calc(100% - 310px); overflow: auto; padding: 14px 16px 12px;
   border-radius: 14px; background: rgba(12, 16, 30, 0.92); border: 1px solid rgba(140, 165, 230, 0.35);
   backdrop-filter: blur(8px); font-size: 15px; line-height: 1.45;
 }
@@ -101,4 +101,3 @@ button { font: inherit; color: inherit; }
   position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: none; border-radius: 10px;
   background: transparent; cursor: pointer; font-size: 26px; line-height: 1;
 }
-@media (max-width: 1000px) { .tafel { right: 12px; width: min(340px, calc(100% - 24px)); } }

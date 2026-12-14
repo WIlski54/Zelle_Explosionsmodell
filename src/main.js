@@ -134,6 +134,7 @@ function setzeZelle(neu) {
 // ---------------------------------------------------------------- Kamera folgt dem Öffnungsgrad
 // Anteil der Bildhöhe zwischen Kopf und Bedienleiste; dort soll das Modell Platz finden (siehe groesse()).
 let freiAnteil = 1;
+const ansicht = { x: 0, zielX: 0, y: 0 }; // Bildversatz in Pixeln (setViewOffset)
 
 function rahmen(p) {
   const x = Math.min(Math.max(p, 0), 1) * RAHMEN_SCHRITTE;
@@ -243,10 +244,12 @@ const tafel = new Tafel($('#tafel'), { schliessen: () => waehleAb() });
 function waehle(teil) {
   hervor?.setze(teil);
   tafel.zeige(teil);
+  groesse();
 }
 function waehleAb() {
   hervor?.setze(null);
   tafel.verstecke();
+  groesse();
 }
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape') waehleAb(); });
 
@@ -349,9 +352,26 @@ function groesse() {
   const eng = w < 1000;
   massstabEl.style.bottom = eng ? `${unten + 8}px` : '';
   massstabUnten = eng ? massstabEl.offsetHeight + 8 : 0;
-  $('#hinweis').style.bottom = eng ? `${unten + 8}px` : '';
+  // Hinweis rechts unten; reicht die Bedienleiste bis darunter, rückt er über sie.
+  const hinweis = $('#hinweis');
+  const leisteRechts = $('.leiste').getBoundingClientRect().right - viewport.getBoundingClientRect().left;
+  hinweis.style.bottom = leisteRechts > w - 16 - hinweis.offsetWidth - 8 ? `${unten + 8}px` : '';
+  // Erklärtafel zwischen Kopf und Hinweis.
+  const tafelEl = $('#tafel');
+  const tafelOben = oben + 10;
+  tafelEl.style.top = `${tafelOben}px`;
+  tafelEl.style.maxHeight = `${Math.max(160, hinweis.getBoundingClientRect().top - viewport.getBoundingClientRect().top - tafelOben - 12)}px`;
   freiAnteil = Math.max(0.3, (h - oben - unten) / h);
-  camera.setViewOffset(w, h, 0, (unten - oben) / 2, w, h);
+  ansicht.y = (unten - oben) / 2;
+  // Bei offener Erklärtafel rückt das Bild in die Mitte der freien linken Fläche, wenn diese breit genug ist
+  // (Querformat). Im Hochformat bliebe links zu wenig Platz: Dort bleibt das Bild stehen.
+  const tafelLinks = tafelEl.getBoundingClientRect().left - viewport.getBoundingClientRect().left;
+  ansicht.zielX = tafel.teil && tafelLinks >= w * 0.45 ? (w - tafelLinks) / 2 : 0;
+  setzeAnsicht();
+}
+
+function setzeAnsicht() {
+  camera.setViewOffset(viewport.clientWidth, viewport.clientHeight, ansicht.x, ansicht.y, viewport.clientWidth, viewport.clientHeight);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', groesse);
@@ -373,6 +393,10 @@ function bild(zeit) {
   const p = feder.step(ruhig.matches ? dt * 2 : dt);
   wendeAn(p);
   folgeRahmen(p);
+  if (Math.abs(ansicht.zielX - ansicht.x) > 0.5) {
+    ansicht.x += (ansicht.zielX - ansicht.x) * Math.min(1, dt * (ruhig.matches ? 30 : 8));
+    setzeAnsicht();
+  }
   controls.update();
   renderer.render(scene, camera);
   if (leuchten) zeichneSchein();
